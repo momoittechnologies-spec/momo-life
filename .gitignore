@@ -35,3 +35,6 @@ local.properties
 *.jks
 *.keystore
 captures/
+# Generated ZIP & duplicate standalone review bundle (sources already tracked)
+design/review-v0.2/MOMO_Life_UI_UX_Review_v0.2.zip
+design/review-v0.2/prototype/

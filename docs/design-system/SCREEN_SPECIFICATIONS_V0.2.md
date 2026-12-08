@@ -14,10 +14,10 @@ Five-destination structure evaluated in the visual prototype:
 
 | # | Screen | Navigation | Key Elements & Purpose |
 |---|---|---|---|
-| 01 | **Splash screen** | Pre-nav | Numeral-1 symbol, *One Life. Live It Better.*, restrained fade/scale + reduced-motion fallback, fast entry. |
-| 02 | **Welcome screen** | Pre-nav | Calm positioning as a private personal/family companion (not social media); zero-clutter privacy pledge. |
-| 03 | **Language selection** | Onboarding | English & Telugu (`తెలుగు`) immediate toggle with live script preview and IST/INR localization note. |
-| 04 | **Onboarding** | Onboarding | Preferred name, what matters most, AI communication style, privacy & user control, first useful action—no long forms or premature permissions. |
+| 01 | **Splash screen** | None (auto-transitions) | Clean Numeral-1 emblem centered optically (`1.45s` / `0.55s` reduced-motion) automatically transitioning to Welcome (new user) or Today (returning user). No duplicated tagline, no CTA button, no bottom nav. |
+| 02 | **Welcome screen** | None | Calm privacy-first positioning with primary `Continue` CTA (no bottom nav). |
+| 03 | **Language selection** | None | English & Telugu (`తెలుగు`) immediate toggle with live script preview and IST/INR localization note (no bottom nav). |
+| 04 | **Onboarding** | None | Preferred name, what matters most, companion style, privacy pledge—no bottom nav, long forms, or premature permissions. |
 | 05 | **Today dashboard** | Today | Personal greeting, IST date, daily AI briefing distinguishing confirmed facts vs suggestions vs pending actions, due reminders, calm empty state. |
 | 06 | **MOMO AI chat** | MOMO AI | Text input, voice & attachment entry points (clearly marked demo-only until wired), streaming/processing/retry/offline indicators, editable confirmation cards, source snippets. |
 | 07 | **Voice interaction concept** | MOMO AI | Restrained Numeral-1 voice orb, bilingual TE/EN transcript preview, explicit demo indicator (no false live-mic claim). |

@@ -2,6 +2,7 @@
 
 window.MOMO_ASSETS = {
   logoLight: '../../assets/brand/v2.0/02_Logo_PNG/Horizontal_With_Tagline_Transparent.png',
+  logoLightHeader: '../../assets/brand/v2.0/02_Logo_PNG/Horizontal_Without_Tagline_Transparent.png',
   logoDark: '../../assets/brand/v2.0/02_Logo_PNG/Horizontal_With_Tagline_Dark.png',
   stackedLight: '../../assets/brand/v2.0/02_Logo_PNG/Stacked_With_Tagline_Transparent.png',
   stackedDark: '../../assets/brand/v2.0/02_Logo_PNG/Stacked_With_Tagline_Dark.png',
@@ -12,10 +13,10 @@ window.MOMO_ASSETS = {
 
 /* Exact 20 High-Fidelity Screens per Master Directive Section 26 + 5-Destination Nav (Section 9) */
 window.MOMO_SCREENS = [
-  { id: 1, group: 'Onboarding (01–04)', en: 'Splash Screen', te: 'స్ప్లాష్ స్క్రీన్', nav: 'today', desc: 'Restrained Numeral-1 entrance with fast entry and reduced-motion option.' },
-  { id: 2, group: 'Onboarding (01–04)', en: 'Welcome Screen', te: 'స్వాగత స్క్రీన్', nav: 'today', desc: 'Private personal & family companion positioning—no social feeds or followers.' },
-  { id: 3, group: 'Onboarding (01–04)', en: 'Language Selection', te: 'భాష ఎంపిక', nav: 'me', desc: 'English (India) and Telugu (తెలుగు) selector with instant bilingual typography.' },
-  { id: 4, group: 'Onboarding (01–04)', en: 'Onboarding', te: 'పరిచయ సెటప్', nav: 'today', desc: 'Preferred name, focus areas, AI tone, privacy pledge & first useful action.' },
+  { id: 1, group: 'Onboarding (01–04)', en: 'Splash Screen', te: 'స్ప్లాష్ స్క్రీన్', nav: 'none', desc: 'Clean Numeral-1 brand moment with brief auto-transition to Welcome (new) or Today (returning).' },
+  { id: 2, group: 'Onboarding (01–04)', en: 'Welcome Screen', te: 'స్వాగత స్క్రీన్', nav: 'none', desc: 'Calm private companion positioning with primary Get Started CTA (no bottom nav).' },
+  { id: 3, group: 'Onboarding (01–04)', en: 'Language Selection', te: 'భాష ఎంపిక', nav: 'none', desc: 'English (India) and Telugu (తెలుగు) selector with clear typography preview (no bottom nav).' },
+  { id: 4, group: 'Onboarding (01–04)', en: 'Onboarding', te: 'పరిచయ సెటప్', nav: 'none', desc: 'Preferred name, focus priorities, AI style, and zero-permission-spam pledge (no bottom nav).' },
   { id: 5, group: 'Core Experience (05–08)', en: 'Today Dashboard', te: 'ఈ రోజు (Today)', nav: 'today', desc: 'Personal greeting, daily AI brief, confirmed vs suggested separation, calm empty state.' },
   { id: 6, group: 'Core Experience (05–08)', en: 'MOMO AI Chat', te: 'MOMO AI చాట్', nav: 'ai', desc: 'Text/voice/attachment entry points (labelled demo), grounded replies & confirmation cards.' },
   { id: 7, group: 'Core Experience (05–08)', en: 'Voice Interaction Concept', te: 'వాయిస్ సహచర కాన్సెప్ట్', nav: 'ai', desc: 'Restrained Numeral-1 intelligence symbol (no robot avatar) + bilingual voice concept.' },

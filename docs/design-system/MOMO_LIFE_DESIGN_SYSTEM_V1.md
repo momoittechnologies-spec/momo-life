@@ -45,7 +45,7 @@ MOMO Life is a **calm, private, intelligent life companion** — simple on the o
 | `accent.primary` | `#1A0F5C` | `#A78BFF` | Primary interactive controls |
 | `accent.ai` | `#5B00DB` | `#B589FF` | Text-safe AI labels & badges |
 | `accent.care` | `#C71D68` | `#FF7AB2` | Text-safe Family / care accents |
-| `accent.due` | `#B85A00` | `#FFA940` | Text-safe due/renewal highlights |
+| `accent.due` | `#964600` | `#FFA940` | Text-safe due/renewal highlights (WCAG AA) |
 | `status.success` | `#0E7C5B` | `#4ADEA8` | Confirmed records, encrypted OK |
 | `status.warning` | `#A15C00` | `#FFC15E` | Ambiguous dates, Doze/OEM alerts |
 | `status.danger` | `#C01E3E` | `#FF758F` | Destructive actions, errors |
