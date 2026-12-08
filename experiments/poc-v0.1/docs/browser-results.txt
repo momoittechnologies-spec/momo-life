@@ -1,0 +1,1 @@
+NOT COMPLETED — browser smoke test. Playwright's bundled Chromium was unavailable. Retried with installed system Chromium; navigation to the loopback demo returned net::ERR_BLOCKED_BY_ADMINISTRATOR. No bypass attempted. Test script included for an authorised local computer. Node syntax check succeeded. API suite ran against real local HTTP server independently.
