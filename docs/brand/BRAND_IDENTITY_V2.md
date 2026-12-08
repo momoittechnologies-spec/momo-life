@@ -27,8 +27,11 @@ All 58 files supplied in `assets/brand/v2.0/` were inspected and preserved intac
 
 ## 2. Visual & Semantic Audit Findings
 
-1. **Identity Meaning:** The Numeral-1 + uplifted human figure + orbiting life-journey arc clearly communicates *One Life. Live It Better.*, avoiding generic "chatbot bubble" or "social network" clichés.
-2. **Surface Pairing Rules (Critical Check):**
+1. **Identity Meaning & Transition from V1.x:** The Numeral-1 + uplifted human figure + orbiting life-journey arc clearly communicates *One Life. Live It Better.* (MOMO IT TECHNOLOGIES), superseding the historical V1.x green family mark (`experiments/poc-v0.1/assets/logo.png`, preserved untouched in the frozen V0.1 POC).
+2. **Colour Discipline (Master Directive Section 5):**
+   - **Primary identity colours:** Midnight Indigo (`#1A0F5C`) and Intelligence Violet (`#6A00FF`).
+   - **Selective accents only:** Humanity Pink (`#FF3D8F`) for Family/Care moments and Energy Orange (`#FF8A00`) for urgent Due/Action cues. **Do not** use all four brand colours on every screen.
+3. **Surface Pairing Rules (Critical Check):**
    - `Horizontal_With_Tagline_Transparent.png` has dark indigo `#1A0F5C` lettering on a transparent alpha channel — **use on Light surfaces**.
    - `Horizontal_With_Tagline_Dark.png` has `#100B35` baked background + white `MOMO` lettering — **use on `#100B35` dark surfaces** or pair `03_Symbol/Symbol_Color_*.png` + crisp typographic wordmark / `06_Monochrome/Horizontal_White.png` on arbitrary dark surfaces.
    - `Horizontal_With_Tagline_White.png` has an opaque white background + dark indigo `MOMO` lettering — use when an opaque light lockup is required.

@@ -1,20 +1,24 @@
-# MOMO Life Design System V2.0
+# MOMO Life Design System V1
 
-**Baseline:** Brand Identity V2.0 + Product Baseline V1.1  
-**Target Platforms:** Android (Smartphone, Tablet, Foldable), Companion Web Prototype  
+**Brand Baseline:** Brand Identity V2.0 (`assets/brand/v2.0/`) + Product Baseline V1.1  
+**Target Platforms:** Native Android (Compact, Standard, Large Smartphones, Foldables, Tablets), Companion Web Prototype  
 **Initial Languages:** English & Telugu (`తెలుగు`)
 
 ---
 
-## 1. Design Philosophy
+## 1. Design Philosophy & Navigation Architecture
 
-MOMO Life is a **calm, private, intelligent life companion** — not a noisy productivity dashboard or social feed.
+MOMO Life is a **calm, private, intelligent life companion** — simple on the outside, intelligent on the inside, and never a generic dashboard or social feed.
 
-1. **Clarity over card clutter:** Prefer editorial spacing, subtle hairline dividers, and focused daily priorities over dense grid widgets.
-2. **Human-in-the-loop trust:** AI suggestions always look visibly distinct from confirmed user memory (*Proposed Draft* vs *Confirmed Record*), showing source text and uncertainty badges.
-3. **Explicit space boundaries:** **Personal** (private indigo/violet aura) and **Family** (warm humanity pink/coral indicators, P1 roadmap) are visually and structurally unmistakable.
-4. **Respectful gradients:** Reserve the brand Violet→Pink→Orange gradient for the Numeral-1 emblem, active Intelligence Core voice/focus indicators, and primary confirm moments—never behind dense body text.
-5. **Bilingual & Elderly-First Ergonomics:** Native support for Telugu diacritics/matras (`line-height: 1.5`) and an instant **Elderly Comfort Mode** (`1.3x` type scale, `>= 56dp` touch targets, high-contrast surfaces, spoken-summary cues).
+1. **Clarity over card clutter:** Prefer editorial spacing, subtle hairline dividers, and focused daily priorities over dense grid widgets or decorative illustrations.
+2. **Colour restraint (Section 5):** Use **Midnight Indigo (`#1A0F5C`)** and **Intelligence Violet (`#6A00FF`)** as primary identity anchors; apply **Humanity Pink (`#FF3D8F`)** and **Energy Orange (`#FF8A00`)** selectively for care/family and due-action emphasis—never all four on every screen.
+3. **Human-in-the-loop trust:** AI suggestions (`Proposed Draft` / `AI Suggestion`) always look visibly distinct from confirmed user memory (`Confirmed Record`), citing source text and uncertainty.
+4. **5-Destination Navigation (Section 9):**
+   - **Today** (`ఈ రోజు`) — personalised daily brief, upcoming commitments, calm empty state.
+   - **Memory** (`మెమరీ`) — search, notes, responsibilities, loans, dates, privacy filtering.
+   - **MOMO AI** — elevated central signature conversational & capture entry point (no generic robot avatar).
+   - **Family** (`కుటుంబం`) — clearly labelled **Future P1 Preview** during Personal MVP (no unapproved family backend).
+   - **Me** (`నేను`) — profile, language, theme, accessibility, privacy permissions, export & deletion.
 
 ---
 
@@ -49,10 +53,11 @@ MOMO Life is a **calm, private, intelligent life companion** — not a noisy pro
 
 ---
 
-## 3. Typography (English & Telugu)
+## 3. Typography & Commercial Font Licensing (English & Telugu)
 
-- **Latin / English:** `Plus Jakarta Sans` (display/headings) + `Inter` (UI/body) + `JetBrains Mono` (ISO timestamps, audit IDs, ₹ paise debug views).
-- **Telugu (`తెలుగు`):** `Noto Sans Telugu` (system fallback `Noto Serif Telugu` / Android Noto Telugu).
+- **Latin / English:** `Plus Jakarta Sans` (variable font, display/headings) + `Inter` (variable font, UI/body) + `JetBrains Mono` (timestamps, IDs, debug views).
+- **Telugu (`తెలుగు`):** `Noto Sans Telugu` (variable weight `400–700`, system fallback Android Noto Telugu).
+- **Commercial Distribution Licensing:** All four font families (`Plus Jakarta Sans`, `Inter`, `Noto Sans Telugu`, `JetBrains Mono`) are licensed under the **SIL Open Font License 1.1 (OFL-1.1)**, permitting free bundling and commercial distribution inside proprietary Android/iOS/web applications without royalties.
 - **Telugu Line-Height & Padding Rule:** Telugu vowel signs (గుణింతాలు) and stacked conjuncts (ఒత్తులు) extend above and below the baseline. All Telugu UI text **must** use `line-height >= 1.5` and `verticalPadding >= 4dp` to prevent vertical clipping.
 
 | Scale Role | Smartphone | Tablet / Foldable | Elderly Mode |

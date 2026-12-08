@@ -7,7 +7,7 @@
 The founder supplied Brand Identity V2.0 (58 files in `assets/brand/v2.0/`) built around the Numeral-1 / uplifted human / orbit identity, alongside mandatory V1.1 scope exclusions.
 
 ## Decision
-Adopt Brand Identity V2.0 tokens (`#1A0F5C`, `#6A00FF`, `#FF3D8F`, `#FF8A00`, `#100B35`) as the visual foundation in `docs/DESIGN_SYSTEM_V2.0.md`, paired with WCAG-verified text-safe tint/shade derivations, `Noto Sans Telugu` + `Plus Jakarta Sans`/`Inter` typography, Elderly Comfort Mode, and explicit architectural exclusion of social/feed/cross-family UI patterns.
+Adopt Brand Identity V2.0 tokens (`#1A0F5C`, `#6A00FF`, `#FF3D8F`, `#FF8A00`, `#100B35`) as the visual foundation in `docs/design-system/MOMO_LIFE_DESIGN_SYSTEM_V1.md`, paired with WCAG-verified text-safe tint/shade derivations, `Noto Sans Telugu` + `Plus Jakarta Sans`/`Inter` typography (SIL OFL 1.1), 5-destination navigation (`Today`, `Memory`, `MOMO AI`, `Family`, `Me`), Elderly Comfort Mode, and explicit architectural exclusion of social/feed/cross-family UI patterns.
 
 ## Reasoning
 1. Differentiates MOMO Life as a calm, private, futuristic companion rather than a cluttered card dashboard or social app.

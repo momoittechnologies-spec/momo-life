@@ -2,15 +2,17 @@
 
 const state = {
   mode: 'interactive', // 'interactive' | 'compare' | 'gallery' | 'design-system'
-  screenId: 4,         // Start on Today Companion Home so founder immediately sees live UI
+  screenId: 5,         // Start on 05 Today Dashboard
   lang: 'en',          // 'en' | 'te'
   theme: 'light',      // 'light' | 'dark'
   device: 'phone',     // 'phone' | 'elderly' | 'foldable' | 'tablet'
   listening: false,
   consentChatAi: false,
-  activeSpace: 'personal', // 'personal' | 'family'
+  aiTone: 'Calm & Concise',
   replanned: false,
   searchQuery: '',
+  memCategory: 'all',
+  sysState: 'offline', // 'loading' | 'empty' | 'success' | 'error' | 'offline' | 'denied' | 'disabled' | 'partial' | 'confirm'
   draft: {
     source: 'Remind me to renew bike insurance on 2027-01-10T10:00:00+05:30',
     kind: 'renewal',
@@ -18,14 +20,13 @@ const state = {
     titleTe: 'బైక్ బీమా రెన్యూవల్',
     due: '2027-01-10 10:00 IST',
     amount: '',
-    ambiguous: false,
-    status: 'pending'
+    ambiguous: false
   },
   records: [
-    { id: 'r1', kind: 'renewal', en: 'Bike insurance renewal', te: 'బైక్ బీమా రెన్యూవల్', due: '10 Jan · 10:00 IST', amount: '₹1,450.00', status: 'active' },
-    { id: 'r2', kind: 'loan', en: 'Lent to Ramesh (synthetic)', te: 'రమేష్‌కు ఇచ్చిన అప్పు', due: 'Due date unset', amount: '₹2,000.00', status: 'active' },
-    { id: 'r3', kind: 'task', en: 'Amma BP medicine refill', te: 'అమ్మ బిపి మందుల రీఫిల్', due: 'Today · 18:30 IST', amount: null, status: 'active' },
-    { id: 'r4', kind: 'memory', en: 'House Wi-Fi router PIN: 4820 (sample)', te: 'ఇంటి వై-ఫై రూటర్ పిన్: 4820 (నమూనా)', due: null, amount: null, status: 'active' }
+    { id: 'r1', kind: 'renewal', en: 'Bike insurance renewal', te: 'బైక్ బీమా రెన్యూవల్', due: '10 Jan · 10:00 IST', amount: '₹1,450.00', status: 'active', hist: false },
+    { id: 'r2', kind: 'loan', en: 'Lent to Ramesh (synthetic)', te: 'రమేష్‌కు ఇచ్చిన అప్పు', due: 'Due date unset', amount: '₹2,000.00', status: 'active', hist: false },
+    { id: 'r3', kind: 'task', en: 'Amma BP medicine refill', te: 'అమ్మ బిపి మందుల రీఫిల్', due: 'Today · 18:30 IST', amount: null, status: 'active', hist: false },
+    { id: 'r4', kind: 'memory', en: 'House Wi-Fi router PIN: 4820 (sample)', te: 'ఇంటి వై-ఫై రూటర్ పిన్: 4820 (నమూనా)', due: null, amount: null, status: 'completed', hist: true }
   ],
   toast: ''
 };
@@ -39,13 +40,7 @@ function esc(str) {
 }
 
 function brandLockupHtml(theme, compact = false) {
-  if (compact) {
-    return `<div class="app-lockup-dark-wrap">
-      <img src="${MOMO_ASSETS.symbolColor}" alt="MOMO Life" class="app-lockup-symbol">
-      <div class="app-wordmark">MOMO <span>Life</span></div>
-    </div>`;
-  }
-  if (theme === 'light') {
+  if (!compact && theme === 'light') {
     return `<img src="${MOMO_ASSETS.logoLight}" alt="MOMO Life — One Life. Live It Better." class="app-lockup-light">`;
   }
   return `<div class="app-lockup-dark-wrap">
@@ -58,377 +53,333 @@ function renderScreenContent(screenId, lang, theme, deviceKind) {
   const te = lang === 'te';
   const A = MOMO_ASSETS;
   const copy = MOMO_COPY[lang];
-  const isWide = deviceKind === 'tablet' || deviceKind === 'foldable' || screenId === 20;
+  const isWide = deviceKind === 'tablet' || deviceKind === 'foldable' || screenId === 19;
 
   switch (screenId) {
     case 1:
       return `
-        <div style="display:flex;flex-direction:column;justify-content:space-between;min-height:100%;padding:24px 6px 8px;text-align:center;">
-          <div style="display:flex;justify-content:center;">
-            <span class="space-chip">${te ? 'ప్రైవేట్ · ఆఫ్‌లైన్ ఫస్ట్' : 'Private · Offline-First'}</span>
-          </div>
+        <div style="display:flex;flex-direction:column;justify-content:space-between;min-height:100%;padding:32px 10px 16px;text-align:center;">
+          <div style="display:flex;justify-content:center;"><span class="space-chip">${te ? 'వేగవంతమైన ప్రవేశం' : 'Fast Launch · Reduced Motion Safe'}</span></div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
-            <img src="${theme === 'light' ? A.stackedLight : A.stackedDark}" alt="MOMO Life" style="width:210px;border-radius:18px;">
-            <p class="t-body ${te ? 't-telugu' : ''}" style="max-width:290px;">
-              ${te ? 'మీ వ్యక్తిగత మరియు కుటుంబ జీవితానికి ప్రైవేట్ AI సహచరుడు. సోషల్ ఫీడ్‌లు లేవు. మీ సమ్మతితోనే సేవ్ అవుతుంది.'
-                   : 'Your private personal & family life companion. No social feeds, no followers, no silent AI writes.'}
-            </p>
+            <img src="${theme === 'light' ? A.stackedLight : A.stackedDark}" alt="MOMO Life Numeral 1" style="width:205px;border-radius:16px;">
+            <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'ఒకే జీవితం. మరింత మెరుగ్గా జీవించండి.' : 'One Life. Live It Better.'}</p>
           </div>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <button class="momo-btn gradient full" data-goto="2">${te ? 'ప్రారంభించండి · భాష ఎంచుకోండి' : 'Begin · Choose Language & Comfort'}</button>
-            <button class="momo-btn secondary full" data-goto="4">${te ? 'హోమ్‌కు వెళ్ళండి' : 'Skip to Today Companion'}</button>
-          </div>
+          <button class="momo-btn primary full" data-goto="2">${te ? 'కొనసాగండి' : 'Continue'}</button>
         </div>`;
 
     case 2:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'దశ 1 / 2' : 'Step 1 of 2'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'మీ భాష & సౌలభ్యం' : 'Language & Comfort'}</h2>
-        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'తెలుగు మరియు ఆంగ్లంలో సహజంగా మాట్లాడండి లేదా టైప్ చేయండి.' : 'Capture naturally in Telugu, English, or mixed everyday phrasing.'}</p>
+        <div class="app-brand-row">${brandLockupHtml(theme, false)}<span class="space-chip">${te ? 'ప్రైవేట్' : 'Private'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'MOMO Life కు స్వాగతం' : 'Welcome to MOMO Life'}</h2>
+        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'ఇది సోషల్ మీడియా కాదు. మీ జ్ఞాపకాలు, బాధ్యతలు మరియు కుటుంబ సమన్వయం కోసం ప్రైవేట్ సహచరుడు.' : 'Your private personal & family life companion—built for calm clarity, offline trust, and zero social clutter.'}</p>
         <div class="surface-panel divider-list">
-          <div class="list-row">
-            <div><div class="row-title">English (India)</div><div class="row-meta">IST timezone · ₹ INR paise precision</div></div>
-            <button class="momo-btn ${lang === 'en' ? 'primary' : 'secondary'}" data-set-lang="en">${lang === 'en' ? 'Selected' : 'Use'}</button>
-          </div>
-          <div class="list-row">
-            <div><div class="row-title t-telugu">తెలుగు (Telugu)</div><div class="row-meta t-telugu">తెలుగు వాయిస్ & టెక్స్ట్ ప్రాసెసింగ్</div></div>
-            <button class="momo-btn ${lang === 'te' ? 'primary' : 'secondary'}" data-set-lang="te">${lang === 'te' ? 'ఎంచుకోబడింది' : 'ఎంచుకోండి'}</button>
-          </div>
+          <div class="list-row"><div><div class="row-title">${te ? 'సమ్మతితోనే సేవ్' : 'User-Confirmed Memory'}</div><div class="row-meta">${te ? 'AI డ్రాఫ్ట్ మాత్రమే ఇస్తుంది; మీ అనుమతితోనే సేవ్ అవుతుంది.' : 'MOMO AI drafts cleanly; nothing saves until you confirm.'}</div></div></div>
+          <div class="list-row"><div><div class="row-title">${te ? 'వ్యక్తిగత గోప్యత' : 'Private by Default'}</div><div class="row-meta">${te ? 'పబ్లిక్ ఫీడ్‌లు, ఫాలోవర్లు లేదా ఇతర కుటుంబాల నెట్‌వర్క్ ఉండదు.' : 'No public feeds, followers, or cross-family networking.'}</div></div></div>
         </div>
-        <div class="surface-panel">
-          <div class="toggle-row">
-            <div>
-              <div class="row-title ${te ? 't-telugu' : ''}">${te ? 'పెద్దవారి సౌలభ్య మోడ్ (Elderly Comfort)' : 'Elderly Comfort Mode'}</div>
-              <div class="row-meta ${te ? 't-telugu' : ''}">${te ? 'పెద్ద అక్షరాలు (1.24x), 56dp బటన్లు & వాయిస్ సహాయం' : '1.24x type scale, 56dp touch targets & spoken briefs'}</div>
-            </div>
-            <button class="toggle-switch ${state.device === 'elderly' ? 'on' : ''}" data-action="toggle-elderly" aria-label="Elderly Comfort Mode"></button>
-          </div>
-        </div>
-        <button class="momo-btn primary full" data-goto="3">${te ? 'పాస్‌కీ సెటప్‌కు వెళ్ళండి' : 'Continue to Passkey Vault'}</button>`;
+        <button class="momo-btn primary full" data-goto="3">${te ? 'భాష ఎంచుకోండి' : 'Choose Your Language'}</button>`;
 
     case 3:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'SQLCipher ఎన్క్రిప్షన్' : 'SQLCipher Keystore'}</span></div>
-        <div class="surface-panel" style="text-align:center;padding:24px 18px;">
-          <img src="${A.symbolColor}" alt="MOMO Life Symbol" style="width:68px;height:68px;margin-bottom:10px;">
-          <h2 class="h-display ${te ? 't-telugu' : ''}" style="font-size:21px;">${te ? 'వ్యక్తిగత వాల్ట్ లాక్ చేయబడింది' : 'Personal Vault Locked'}</h2>
-          <p class="t-body ${te ? 't-telugu' : ''}" style="margin-top:6px;">
-            ${te ? 'మీ డైరీ, అప్పులు మరియు రిమైండర్లు ఈ ఫోన్‌లోనే Android Keystore ద్వారా ఎన్క్రిప్ట్ చేయబడ్డాయి.'
-                 : 'Your diary, loans, and reminders are encrypted locally via Android Keystore + SQLCipher.'}
-          </p>
-          <div class="banner-note ok" style="margin:14px 0;text-align:left;">
-            <span>●</span>
-            <span>${te ? 'పాస్‌వర్డ్ రహిత పాస్‌కీ సిద్ధంగా ఉంది · ఆఫ్‌లైన్ అన్‌లాక్' : 'Passkey + Biometric ready · Works 100% offline'}</span>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'భాష' : 'Language'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'మీ ప్రాధాన్య భాష' : 'Preferred Language'}</h2>
+        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'తెలుగు మరియు ఆంగ్లంలో ఎప్పుడైనా మార్చుకోవచ్చు.' : 'Switch effortlessly between English (India) and Telugu at any time.'}</p>
+        <div class="surface-panel divider-list">
+          <div class="list-row">
+            <div><div class="row-title">English (India)</div><div class="row-meta">IST timezone · ₹ INR formatting</div></div>
+            <button class="momo-btn ${lang === 'en' ? 'primary' : 'secondary'}" data-set-lang="en">${lang === 'en' ? 'Selected' : 'Select'}</button>
           </div>
-          <button class="momo-btn gradient full" data-goto="4">${te ? 'ఫింగర్‌ప్రింట్ / పాస్‌కీతో తెరవండి' : 'Unlock with Biometric / Passkey'}</button>
+          <div class="list-row">
+            <div><div class="row-title t-telugu">తెలుగు (Telugu)</div><div class="row-meta t-telugu">స్పష్టమైన తెలుగు లిపి & వాయిస్ సహాయం</div></div>
+            <button class="momo-btn ${lang === 'te' ? 'primary' : 'secondary'}" data-set-lang="te">${lang === 'te' ? 'ఎంచుకోబడింది' : 'ఎంచుకోండి'}</button>
+          </div>
         </div>
-        <div class="surface-subtle">
-          <div class="row-title">${te ? 'సురక్షిత రికవరీ' : 'No silent cloud recovery'}</div>
-          <div class="row-meta">${te ? 'మీ రికవరీ కీ మీ వద్దే ఉంటుంది (V0.2 ADR-002).' : 'Auto-Backup excluded for unencrypted files (ADR-002).'}</div>
-        </div>`;
+        <button class="momo-btn primary full" data-goto="4">${te ? 'పరిచయ సెటప్‌కు వెళ్ళండి' : 'Continue to Onboarding'}</button>`;
 
     case 4:
       return `
-        <div class="app-brand-row">
-          ${brandLockupHtml(theme, false)}
-          <span class="space-chip">${te ? 'వ్యక్తిగతం మాత్రమే' : 'Only You'}</span>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? '1 నిమిషం సెటప్' : 'Quick Setup'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'మీకు ముఖ్యమైనవి ఏమిటి?' : 'Personalise Your Companion'}</h2>
+        <div class="surface-panel" style="display:flex;flex-direction:column;gap:10px;">
+          <label class="row-meta" style="margin:0;">${te ? 'మిమ్మల్ని ఏమని పిలవాలి?' : 'PREFERRED NAME (SYNTHETIC DEMO)'}</label>
+          <input class="momo-input" value="${te ? 'మోహన్ (నమూనా)' : 'Mohan (Demo Profile)'}" readonly>
+          <label class="row-meta" style="margin:4px 0 0;">${te ? 'ప్రధాన అవసరాలు' : 'WHAT MATTERS MOST'}</label>
+          <div class="btn-row">
+            <span class="space-chip">${te ? 'బీమా & రీచార్జ్' : 'Renewals'}</span>
+            <span class="space-chip">${te ? 'అప్పుల లెడ్జర్' : 'Hand-Loans (₹)'}</span>
+            <span class="space-chip">${te ? 'కుటుంబ పనులు' : 'Family Tasks'}</span>
+          </div>
+          <label class="row-meta" style="margin:4px 0 0;">${te ? 'AI సంభాషణ శైలి' : 'AI COMMUNICATION STYLE'}</label>
+          <div class="btn-row">
+            <button class="momo-btn ${state.aiTone === 'Calm & Concise' ? 'primary' : 'secondary'}" style="min-height:36px;" data-tone="Calm & Concise">${te ? 'సంక్షిప్తం' : 'Calm & Concise'}</button>
+            <button class="momo-btn ${state.aiTone === 'Warm & Detailed' ? 'primary' : 'secondary'}" style="min-height:36px;" data-tone="Warm & Detailed">${te ? 'వివరంగా' : 'Warm & Detailed'}</button>
+          </div>
         </div>
+        <div class="banner-note ok"><span>●</span><span>${te ? 'అనవసర అనుమతులు అడగబడవు. మీరు కోరుకున్నప్పుడే నోటిఫికేషన్లు.' : 'Zero unnecessary permissions requested during onboarding.'}</span></div>
+        <button class="momo-btn gradient full" data-goto="5">${te ? 'మొదటి రోజు ప్రారంభించండి' : 'Open Today Dashboard'}</button>`;
+
+    case 5:
+      return `
+        <div class="app-brand-row">${brandLockupHtml(theme, false)}<span class="space-chip">${te ? 'వ్యక్తిగతం' : 'Private'}</span></div>
         <div>
-          <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'శుభోదయం, మోహన్ (నమూనా)' : 'Good morning, Demo Profile'}</h2>
-          <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'ఈ రోజు మీకు 1 ముఖ్యమైన రిమైండర్ మరియు 2 యాక్టివ్ బాధ్యతలు ఉన్నాయి.' : 'One calm brief for today: 1 due item and 1 pending draft waiting for your check.'}</p>
+          <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'శుభోదయం, మోహన్' : 'Good morning, Demo Profile'}</h2>
+          <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'బుధవారం, 9 డిసెంబర్ · 1 రిమైండర్ తనిఖీ కోసం ఉంది' : 'Wednesday, 9 Dec (IST) · Calm brief for your day'}</p>
         </div>
         <div class="ai-focus-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-            <span class="space-chip ai">${te ? 'ఇంటెలిజెన్స్ కోర్ · సలహా' : 'Intelligence Core · Brief'}</span>
-            <span class="row-meta" style="margin:0;">IST · Offline OK</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <span class="space-chip ai">${te ? 'MOMO AI · రోజువారీ సారాంశం' : 'Daily AI Briefing · Deterministic Demo'}</span>
           </div>
           <div class="row-title ${te ? 't-telugu' : ''}">
-            ${te ? 'సాయంత్రం 6:30 కి అమ్మ బిపి మందుల రీఫిల్, మరియు రమేష్ ₹2,000 అప్పు ఫాలో-అప్.' : 'Amma BP medicine refill at 18:30 IST, plus bike insurance renewal queued for 10 Jan.'}
+            ${te ? 'ఈ సాయంత్రం 18:30 IST కి అమ్మ బిపి మందుల రీఫిల్ ఉంది. రమేష్ ₹2,000 అప్పుకు తేదీ సెట్ కాలేదు.' : 'Amma BP medicine refill is confirmed for 18:30 IST. Suggest setting a check-in date for Ramesh’s ₹2,000 loan.'}
           </div>
-          <div class="btn-row" style="margin-top:12px;">
-            <button class="momo-btn primary" data-goto="5">${te ? '+ కొత్తది నమోదు చేయి' : '+ Capture Thought'}</button>
-            <button class="momo-btn secondary" data-goto="7">${te ? 'సహచరుడిని అడుగు' : 'Ask Companion'}</button>
+          <div class="btn-row" style="margin-top:10px;">
+            <button class="momo-btn primary" data-goto="8">${te ? '+ త్వరిత నమోదు' : '+ Quick Capture'}</button>
+            <button class="momo-btn secondary" data-goto="6">${te ? 'MOMO AI అడుగు' : 'Ask MOMO AI'}</button>
           </div>
         </div>
         <div class="surface-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h3 class="h-section">${te ? 'ఈ రోజు క్రమం (Today)' : "Today's Rhythm"}</h3>
-            <button class="momo-btn ghost" style="min-height:32px;padding:4px 10px;font-size:12px;" data-goto="9">${te ? 'అన్నీ చూడు' : 'View All'}</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <h3 class="h-section">${te ? 'నేటి బాధ్యతలు (Confirmed)' : 'Confirmed Responsibilities'}</h3>
+            <button class="momo-btn ghost" style="min-height:30px;padding:3px 9px;font-size:11.5px;" data-goto="13">${te ? 'యాక్షన్ సెంటర్' : 'Action Centre'}</button>
           </div>
           <div class="divider-list">
-            ${state.records.slice(0, 3).map(r => `
+            ${state.records.filter(r => !r.hist).slice(0, 3).map(r => `
               <div class="list-row">
                 <div>
                   <div class="row-title ${te ? 't-telugu' : ''}">${esc(te ? r.te : r.en)}</div>
                   <div class="row-meta">${esc(r.kind.toUpperCase())} · ${esc(r.due || '')}${r.amount ? ' · ' + esc(r.amount) : ''}</div>
                 </div>
-                <span class="space-chip ${r.kind === 'renewal' ? 'due' : ''}">${r.status}</span>
+                <span class="space-chip ${r.kind === 'renewal' ? 'due' : ''}">${te ? 'నిర్ధారితం' : 'Confirmed'}</span>
               </div>
             `).join('')}
           </div>
         </div>`;
 
-    case 5:
-      return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">${te ? 'డ్రాఫ్ట్ మోడ్' : 'Draft Only'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'సహజ నమోదు (Capture)' : 'Natural Capture'}</h2>
-        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'మీరు నిర్ధారించే వరకు ఏదీ మెమరీలో సేవ్ అవ్వదు.' : 'Type, speak in Telugu/English, or send from Android Share Sheet. Nothing saves until confirmed.'}</p>
-        <div class="surface-panel" style="display:flex;flex-direction:column;gap:10px;">
-          <textarea class="momo-textarea ${te ? 't-telugu' : ''}" rows="3" id="protoCaptureInput">${esc(state.draft.source)}</textarea>
-          <div class="btn-row">
-            ${copy.samples.map((s, idx) => `<button class="momo-btn secondary" style="min-height:36px;padding:6px 10px;font-size:11.5px;" data-sample="${idx}">${esc(s.label)}</button>`).join('')}
-          </div>
-          <div class="btn-row">
-            <button class="momo-btn gradient" style="flex:1;" data-action="prepare-draft">${te ? 'డ్రాఫ్ట్ సిద్ధం చేయి' : 'Prepare Draft'}</button>
-            <button class="momo-btn secondary" data-goto="8">${te ? '🎙 వాయిస్' : '🎙 Voice'}</button>
-          </div>
-        </div>
-        <div class="surface-subtle">
-          <div class="row-title">${te ? 'Android షేర్ షీట్ ఇన్‌టేక్ (V0.2)' : 'Android Share-Sheet Intake'}</div>
-          <div class="row-meta">${te ? 'WhatsApp లేదా SMS సందేశాన్ని ఇక్కడకు షేర్ చేసి సురక్షితంగా డ్రాఫ్ట్ చేయండి.' : 'Shared text enters only as an unconfirmed pending draft—zero background phone scraping.'}</div>
-        </div>`;
-
     case 6:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">${te ? 'మానవ నిర్ధారణ అవసరం' : 'Needs Your Confirm'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'డ్రాఫ్ట్ సమీక్ష' : 'Review & Confirm'}</h2>
+        <div class="app-brand-row">
+          <div class="app-lockup-dark-wrap">
+            <img src="${A.symbolColor}" alt="MOMO AI" class="app-lockup-symbol">
+            <div><div class="row-title">MOMO AI</div><div class="row-meta" style="margin:0;">Deterministic Demo Oracle · Offline Ready</div></div>
+          </div>
+          <span class="space-chip ai">${te ? 'ప్రైవేట్' : 'Scoped'}</span>
+        </div>
+        <div class="chat-stack">
+          <div class="chat-bubble outgoing ${te ? 't-telugu' : ''}">${te ? 'నా బైక్ బీమా మరియు అప్పుల వివరాలు చూపించు' : 'Check my bike insurance and lent money records'}</div>
+          <div class="chat-bubble incoming ${te ? 't-telugu' : ''}">
+            <div class="chat-sender">MOMO Intelligence Core · Source: 2 Confirmed Records</div>
+            ${te ? '1) బైక్ బీమా రెన్యూవల్: 10 Jan 10:00 IST. 2) రమేష్ ₹2,000 అప్పు (తేదీ లేదు).' : '1) Bike insurance renewal: 10 Jan 10:00 IST. 2) Lent ₹2,000 to Ramesh (no due date set).'}
+          </div>
+        </div>
         <div class="surface-subtle">
-          <div class="row-meta" style="margin-top:0;">${te ? 'మూల వాక్యం (Source)' : 'ORIGINAL CAPTURE'}</div>
-          <div class="row-title ${te ? 't-telugu' : ''}" style="margin-top:4px;">“${esc(state.draft.source)}”</div>
-        </div>
-        ${state.draft.ambiguous ? `<div class="banner-note warn"><span>⚠</span><span>${te ? 'అస్పష్ట తేదీ: ఖచ్చితమైన తేదీ మరియు సమయాన్ని నిర్ధారించండి.' : 'Ambiguous relative date detected. Intelligence Core never guesses exact reminder times.'}</span></div>` : ''}
-        <div class="ai-focus-panel divider-list">
-          <div class="list-row"><div><div class="row-meta">KIND</div><div class="row-title">${esc(state.draft.kind.toUpperCase())}</div></div><span class="space-chip ai">Mock Parser v0.2</span></div>
-          <div class="list-row"><div><div class="row-meta">TITLE</div><div class="row-title ${te ? 't-telugu' : ''}">${esc(te ? state.draft.titleTe : state.draft.titleEn)}</div></div></div>
-          <div class="list-row"><div><div class="row-meta">DUE TIME (IST)</div><div class="row-title">${esc(state.draft.due || (te ? 'తేదీ లేదు' : 'None'))}</div></div></div>
-          ${state.draft.amount ? `<div class="list-row"><div><div class="row-meta">AMOUNT (INR PAISE SAFE)</div><div class="row-title">${esc(state.draft.amount)}</div></div></div>` : ''}
-        </div>
-        <div class="btn-row">
-          <button class="momo-btn primary" style="flex:1;" data-action="confirm-draft">${te ? 'నిర్ధారించి సేవ్ చేయి' : 'Confirm & Save'}</button>
-          <button class="momo-btn secondary" data-goto="5">${te ? 'సవరించు' : 'Edit'}</button>
-        </div>
-        ${state.toast ? `<div class="banner-note ok"><span>✓</span><span>${esc(state.toast)}</span></div>` : ''}`;
+          <div class="row-meta" style="margin:0;">${te ? 'సూచించిన చర్యలు' : 'SUGGESTED ACTIONS · DEMO ATTACHMENT ENTRY POINTS'}</div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button class="momo-btn secondary" style="min-height:36px;font-size:12px;" data-goto="8">${te ? 'డ్రాఫ్ట్ సవరించు' : 'Review Draft'}</button>
+            <button class="momo-btn secondary" style="min-height:36px;font-size:12px;" data-goto="7">${te ? '🎙 వాయిస్ (Demo)' : '🎙 Voice (Demo)'}</button>
+            <button class="momo-btn ghost" style="min-height:36px;font-size:12px;" data-goto="20">${te ? '📎 డాక్యుమెంట్ (P1)' : '📎 Doc/Img (Soon)'}</button>
+          </div>
+        </div>`;
 
     case 7:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">${te ? 'మీ డేటా ఆధారంగానే' : 'Grounded in Vault'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'AI సహచర సంభాషణ' : 'Companion Dialogue'}</h2>
-        <div class="chat-stack">
-          <div class="chat-bubble outgoing ${te ? 't-telugu' : ''}">
-            ${te ? 'ఈ నెల నా బీమా మరియు అప్పుల వివరాలు ఏమిటి?' : 'What renewals or money lent records do I have coming up?'}
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">${te ? 'కాన్సెప్ట్ ప్రివ్యూ' : 'Voice Concept Only'}</span></div>
+        <div class="voice-orb-wrap">
+          <button class="voice-orb ${state.listening ? 'listening' : ''}" data-action="toggle-voice" aria-label="Simulate voice capture">
+            <img src="${A.symbolColor}" alt="Numeral-1 Intelligence Symbol">
+          </button>
+          <div class="row-title ${te ? 't-telugu' : ''}">${state.listening ? (te ? 'నమూనా వింటోంది...' : 'Simulated Voice Listening (TE/EN)...') : (te ? 'వాయిస్ కాన్సెప్ట్ పరీక్షించండి' : 'Tap Numeral-1 emblem for voice UX concept')}</div>
+          <div class="banner-note warn" style="width:100%;"><span>ℹ</span><span>${te ? 'ఇది UI కాన్సెప్ట్ మాత్రమే; రియల్ మైక్రోఫోన్ ASR V0.2 స్పైక్ తర్వాత వస్తుంది.' : 'Visual concept only: live microphone speech model is not claimed as active.'}</span></div>
+          <div class="surface-panel" style="width:100%;">
+            <div class="row-meta" style="margin:0;">SAMPLE TRANSCRIPT</div>
+            <div class="row-title t-telugu" style="margin-top:4px;">“స్నేహితుడికి ₹2,000 అప్పు ఇచ్చాను”</div>
           </div>
-          <div class="chat-bubble incoming ${te ? 't-telugu' : ''}">
-            <div class="chat-sender">MOMO Intelligence Core · Local Context Only</div>
-            ${te ? 'మీరు నిర్ధారించిన రికార్డుల ప్రకారం: 1) బైక్ బీమా రెన్యూవల్ 10 Jan 10:00 IST కి ఉంది. 2) రమేష్‌కు ₹2,000 అప్పు తేదీ సెట్ కాలేదు.'
-                 : 'From your confirmed vault: 1) Bike insurance renewal on 10 Jan at 10:00 IST. 2) ₹2,000 hand-loan to Ramesh (due date unset).'}
-          </div>
-          <div class="surface-subtle" style="margin-top:4px;">
-            <div class="row-meta" style="margin:0;">${te ? 'మూలం: 2 నిర్ధారిత రికార్డులు · బాహ్య AI కాల్స్ లేవు' : 'Sources: 2 confirmed records · $0 external API calls (mock adapter)'}</div>
-          </div>
-        </div>
-        <div class="btn-row" style="margin-top:auto;">
-          <button class="momo-btn secondary" style="flex:1;" data-goto="9">${te ? 'లెడ్జర్ తెరువు' : 'Open Obligations'}</button>
-          <button class="momo-btn gradient" data-goto="8">${te ? 'మాట్లాడండి' : 'Speak'}</button>
+          <button class="momo-btn primary full" data-goto="8">${te ? 'డ్రాఫ్ట్ నిర్ధారణకు వెళ్ళండి' : 'Inspect Draft Confirmation'}</button>
         </div>`;
 
     case 8:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">${te ? 'తెలుగు / EN వాయిస్' : 'TE / EN Voice'}</span></div>
-        <div class="voice-orb-wrap">
-          <button class="voice-orb ${state.listening ? 'listening' : ''}" data-action="toggle-voice" aria-label="Toggle voice listening">
-            <img src="${A.symbolColor}" alt="Voice Orb">
-          </button>
-          <div class="row-title ${te ? 't-telugu' : ''}">${state.listening ? (te ? 'వింటోంది... మాట్లాడండి' : 'Listening (Telugu / English)...') : (te ? 'మాట్లాడటానికి ట్యాప్ చేయండి' : 'Tap orb to simulate voice capture')}</div>
-          <div class="surface-panel ${te ? 't-telugu' : ''}" style="width:100%;">
-            <div class="row-meta" style="margin-top:0;">${te ? 'వాయిస్ ట్రాన్స్‌క్రిప్ట్' : 'LIVE TRANSCRIPT'}</div>
-            <div class="row-title ${te ? 't-telugu' : ''}" style="margin-top:4px;">
-              ${state.listening ? (te ? '“స్నేహితుడికి ₹2,000 అప్పు ఇచ్చాను”' : '“స్నేహితుడికి ₹2,000 అప్పు ఇచ్చాను” (Telugu detected)') : (te ? 'బైక్ బీమా లేదా అప్పు గురించి మాట్లాడండి.' : 'Tap the Numeral-1 orb to test bilingual voice capture.')}
-            </div>
-          </div>
-          <button class="momo-btn primary full" data-goto="6">${te ? 'డ్రాఫ్ట్ సమీక్షకు పంపండి' : 'Send Transcript to Draft Review'}</button>
-        </div>`;
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">${te ? 'మానవ నిర్ధారణ తప్పనిసరి' : 'Unconfirmed Draft'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'నమోదు & నిర్ధారణ' : 'Capture & Confirm'}</h2>
+        <textarea class="momo-textarea ${te ? 't-telugu' : ''}" rows="2" id="protoCaptureInput">${esc(state.draft.source)}</textarea>
+        <div class="btn-row">
+          ${copy.samples.map((s, idx) => `<button class="momo-btn secondary" style="min-height:34px;padding:5px 9px;font-size:11.5px;" data-sample="${idx}">${esc(s.label)}</button>`).join('')}
+        </div>
+        ${state.draft.ambiguous ? `<div class="banner-note warn"><span>⚠</span><span>${te ? 'అస్పష్ట తేదీ: ఖచ్చితమైన తేదీని నిర్ధారించండి.' : 'Ambiguous relative date: exact date & offset required.'}</span></div>` : ''}
+        <div class="ai-focus-panel divider-list">
+          <div class="list-row"><div><div class="row-meta">PROPOSED TYPE &amp; TITLE</div><div class="row-title ${te ? 't-telugu' : ''}">${esc(state.draft.kind.toUpperCase())} · ${esc(te ? state.draft.titleTe : state.draft.titleEn)}</div></div></div>
+          <div class="list-row"><div><div class="row-meta">DUE (IST) / AMOUNT</div><div class="row-title">${esc(state.draft.due || 'None')}${state.draft.amount ? ' · ' + esc(state.draft.amount) : ''}</div></div></div>
+        </div>
+        <div class="btn-row">
+          <button class="momo-btn primary" style="flex:1;" data-action="confirm-draft">${te ? 'నిర్ధారించి సేవ్ చేయి' : 'Confirm & Save'}</button>
+          <button class="momo-btn secondary" data-goto="5">${te ? 'రద్దు' : 'Cancel'}</button>
+        </div>
+        ${state.toast ? `<div class="banner-note ok"><span>✓</span><span>${esc(state.toast)}</span></div>` : ''}`;
 
-    case 9:
+    case 9: {
+      const q = state.searchQuery.toLowerCase();
+      const filtered = state.records.filter(r => (state.memCategory === 'all' || r.kind === state.memCategory) && (!q || r.en.toLowerCase().includes(q) || r.te.toLowerCase().includes(q)));
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip due">${te ? '₹ INR ఖచ్చితత్వం' : 'Integer Paise'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'బాధ్యతలు, అప్పులు & బీమా' : 'Obligations & Renewals'}</h2>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'వ్యక్తిగతం మాత్రమే' : 'Private Vault'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'మెమరీ అవలోకనం' : 'Memory Overview'}</h2>
+        <input class="momo-input" id="protoSearchInput" placeholder="${te ? 'వెతకండి (బీమా, అప్పు, Wi-Fi)...' : 'Search notes, loans, renewals...'}" value="${esc(state.searchQuery)}">
+        <div class="btn-row">
+          ${['all', 'renewal', 'loan', 'task', 'memory'].map(c => `<button class="momo-btn ${state.memCategory === c ? 'primary' : 'secondary'}" style="min-height:32px;padding:4px 10px;font-size:11.5px;" data-cat="${c}">${c.toUpperCase()}</button>`).join('')}
+        </div>
         <div class="surface-panel divider-list">
-          ${state.records.filter(r => r.kind !== 'memory').map(r => `
-            <div class="list-row">
+          ${filtered.map(r => `
+            <div class="list-row" style="cursor:pointer;" data-goto="${r.kind === 'renewal' || r.kind === 'task' ? 11 : 10}">
               <div>
                 <div class="row-title ${te ? 't-telugu' : ''}">${esc(te ? r.te : r.en)}</div>
-                <div class="row-meta">${esc(r.kind.toUpperCase())} · ${esc(r.due || '')}</div>
+                <div class="row-meta">${r.hist ? (te ? 'చారిత్రకం' : 'Historical') : (te ? 'నిర్ధారిత వాస్తవం' : 'Confirmed Fact')} · ${te ? 'ప్రైవేట్' : 'Private Only'}</div>
               </div>
-              <div style="text-align:right;">
-                <div class="row-title" style="color:var(--accent-due);">${esc(r.amount || '—')}</div>
-                <div class="row-meta">${esc(r.status)}</div>
-              </div>
+              <span class="space-chip">${esc(r.kind)}</span>
             </div>
-          `).join('')}
-        </div>
-        <button class="momo-btn secondary full" data-goto="5">${te ? '+ కొత్త బాధ్యత చేర్చు' : '+ Add New Obligation'}</button>`;
+          `).join('') || `<div class="row-meta">${te ? 'రికార్డులు లేవు.' : 'No matching memories.'}</div>`}
+        </div>`;
+    }
 
     case 10:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip due">${te ? 'నిశ్శబ్ద వేళలు: 22:00–07:00' : 'Quiet Hours: 22:00–07:00'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'వాయిదా రిమైండర్ రీప్లాన్' : 'Gentle Replanning'}</h2>
-        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'మీ అనుమతి లేకుండా ఏ తేదీ మారదు. నిశ్శబ్ద వేళలను గౌరవించి కొత్త సమయాన్ని సూచిస్తాము.' : 'Missed reminders are never silently shifted. Pick a calm slot outside quiet hours.'}</p>
-        <div class="ai-focus-panel">
-          <div class="row-meta" style="margin-top:0;">MISSED SLOT · 09:00 IST</div>
-          <div class="row-title ${te ? 't-telugu' : ''}">${te ? 'అమ్మ బిపి మందుల రీఫిల్' : 'Amma BP medicine refill'}</div>
-          <div class="banner-note ${state.replanned ? 'ok' : 'warn'}" style="margin-top:10px;">
-            <span>${state.replanned ? '✓' : '◷'}</span>
-            <span>${state.replanned ? (te ? 'ఈ రోజు సాయంత్రం 7:00 PM IST కి మార్చబడింది.' : 'Rescheduled cleanly to Today, 19:00 IST (optimistic v2).') : (te ? 'సూచన: ఈ రోజు సాయంత్రం 7:00 PM IST' : 'Suggested calm slot: Today at 19:00 IST')}</span>
-          </div>
-          <div class="btn-row" style="margin-top:12px;">
-            <button class="momo-btn primary" style="flex:1;" data-action="replan">${te ? '19:00 IST కు నిర్ధారించు' : 'Confirm 19:00 IST'}</button>
-            <button class="momo-btn secondary" data-goto="4">${te ? 'తర్వాత' : 'Later'}</button>
-          </div>
-        </div>`;
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'ప్రైవేట్ రికార్డ్ · v2' : 'Private · v2'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'మెమరీ వివరాలు' : 'Memory Detail'}</h2>
+        <div class="surface-panel divider-list">
+          <div class="list-row"><div><div class="row-meta">CONFIRMED RECORD</div><div class="row-title ${te ? 't-telugu' : ''}">${te ? 'రమేష్‌కు ₹2,000 అప్పు (నమూనా)' : 'Lent to Ramesh (synthetic)'}</div></div><span class="space-chip">Loan</span></div>
+          <div class="list-row"><div><div class="row-meta">AMOUNT (INTEGER PAISE)</div><div class="row-title">₹2,000.00 (200000 paise)</div></div></div>
+          <div class="list-row"><div><div class="row-meta">ORIGINAL SOURCE TEXT</div><div class="row-title t-telugu">“స్నేహితుడికి ₹2,000 అప్పు ఇచ్చాను”</div></div></div>
+          <div class="list-row"><div><div class="row-meta">VISIBILITY</div><div class="row-title">${te ? 'మీకు మాత్రమే (కుటుంబానికి కనిపించదు)' : 'Only You (Never auto-shared to Family)'}</div></div></div>
+        </div>
+        <div class="btn-row"><button class="momo-btn secondary" style="flex:1;" data-goto="9">${te ? 'సవరించు' : 'Edit'}</button><button class="momo-btn ghost" style="color:var(--status-danger);" data-goto="16">${te ? 'తొలగించు' : 'Delete'}</button></div>`;
 
     case 11:
-      const q = state.searchQuery.toLowerCase();
-      const filtered = state.records.filter(r => !q || r.en.toLowerCase().includes(q) || r.te.toLowerCase().includes(q));
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'ప్రైవేట్ వాల్ట్' : 'Private Vault'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'మెమరీ వాల్ట్ & సెర్చ్' : 'Memory Vault'}</h2>
-        <input class="momo-input" id="protoSearchInput" placeholder="${te ? 'మెమరీలు వెతకండి (ఉదా: బీమా, Wi-Fi)...' : 'Search confirmed records (e.g. bike, Wi-Fi)...'}" value="${esc(state.searchQuery)}">
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip due">${te ? 'షెడ్యూల్డ్ రిమైండర్' : 'Scheduled · IST'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'రిమైండర్ వివరాలు' : 'Reminder Detail'}</h2>
         <div class="surface-panel divider-list">
-          ${filtered.map(r => `
-            <div class="list-row">
-              <div>
-                <div class="row-title ${te ? 't-telugu' : ''}">${esc(te ? r.te : r.en)}</div>
-                <div class="row-meta">${esc(r.kind)} · ${te ? 'ప్రైవేట్ (కుటుంబానికి కనిపించదు)' : 'Private (hidden from Family space)'}</div>
-              </div>
-            </div>
-          `).join('') || `<div class="row-meta">${te ? 'రికార్డులు లేవు.' : 'No matching records.'}</div>`}
+          <div class="list-row"><div><div class="row-meta">RENEWAL</div><div class="row-title ${te ? 't-telugu' : ''}">${te ? 'బైక్ బీమా రెన్యూవల్' : 'Bike insurance renewal'}</div></div></div>
+          <div class="list-row"><div><div class="row-meta">LOCAL TIME / STORAGE</div><div class="row-title">2027-01-10 10:00 IST</div><div class="row-meta">Stored UTC: 2027-01-10T04:30:00+00:00</div></div></div>
+        </div>
+        <div class="btn-row">
+          <button class="momo-btn primary" style="flex:1;" data-goto="5">${te ? 'పూర్తయింది' : 'Complete'}</button>
+          <button class="momo-btn secondary" data-goto="12">${te ? 'స్నూజ్ / రీప్లాన్' : 'Snooze / Replan'}</button>
+          <button class="momo-btn ghost" data-goto="5">${te ? 'రద్దు' : 'Cancel'}</button>
         </div>`;
 
     case 12:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'ఆఫ్‌లైన్ సిద్ధం' : 'Offline Durable'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'ఆఫ్‌లైన్ సింక్ & అవుట్‌బాక్స్' : 'Offline Sync Queue'}</h2>
-        <div class="banner-note ok"><span>●</span><span>${te ? '2 స్థానిక మార్పులు SQLCipher లో సురక్షితంగా ఉన్నాయి.' : '2 local operations durable in encrypted outbox (op_id idempotent).'}</span></div>
-        <div class="surface-panel divider-list">
-          <div class="list-row"><div><div class="row-title">op_91f2 · Confirm record v1</div><div class="row-meta">Queued offline · UUID idempotency key</div></div><span class="space-chip">Queued</span></div>
-          <div class="list-row"><div><div class="row-title">op_91f3 · Reschedule 19:00 IST</div><div class="row-meta">Base version v1 · Conflict-safe</div></div><span class="space-chip">Queued</span></div>
-        </div>
-        <div class="surface-subtle">
-          <div class="row-title">${te ? 'కనెక్షన్ రాగానే ఆటో-సింక్' : 'Zero duplicate writes on reconnect'}</div>
-          <div class="row-meta">${te ? 'V0.2 ఫాస్ట్‌ఏపీఐ + పోస్ట్‌గ్రెస్ సింక్ (ADR-003)' : 'Verified against FastAPI + PostgreSQL unique (owner_id, op_id) contract.'}</div>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip due">${te ? 'నిశ్శబ్ద వేళలు: 22:00–07:00' : 'Quiet Hours: 22:00–07:00'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'వాయిదా రీప్లానింగ్' : 'Adaptive Replanning'}</h2>
+        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'మీ అనుమతి లేకుండా ఏ సమయమూ మారదు.' : 'Missed reminders are never shifted silently without your confirmation.'}</p>
+        <div class="ai-focus-panel">
+          <div class="row-meta" style="margin:0;">MISSED · 09:00 IST · AMMA BP MEDICINE</div>
+          <div class="banner-note ${state.replanned ? 'ok' : 'warn'}" style="margin-top:10px;">
+            <span>${state.replanned ? '✓' : '◷'}</span>
+            <span>${state.replanned ? (te ? '19:00 IST కు నిర్ధారించబడింది.' : 'Rescheduled to Today 19:00 IST.') : (te ? 'సూచన: ఈ రోజు 19:00 IST (నిశ్శబ్ద వేళల బయట)' : 'Suggested slot: Today 19:00 IST (outside quiet hours)')}</span>
+          </div>
+          <div class="btn-row" style="margin-top:12px;">
+            <button class="momo-btn primary" style="flex:1;" data-action="replan">${te ? '19:00 కు నిర్ధారించు' : 'Confirm 19:00 IST'}</button>
+            <button class="momo-btn secondary" data-goto="13">${te ? 'యాక్షన్ సెంటర్' : 'Action Centre'}</button>
+          </div>
         </div>`;
 
     case 13:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip due">${te ? 'భారతీయ OEM పరీక్ష' : 'Device Guard'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'ఆండ్రాయిడ్ రిమైండర్ రక్షణ' : 'Reminder Reliability'}</h2>
-        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'Doze మోడ్ & OEM బ్యాటరీ ఆదా వలన రిమైండర్లు ఆలస్యం కాకుండా చూసుకోండి.' : 'Honest OS checks for Doze, reboot recovery, and Indian OEM battery policies.'}</p>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'ప్రాధాన్య క్రమం' : 'Prioritised Queue'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'యాక్షన్ సెంటర్' : 'Action Centre'}</h2>
         <div class="surface-panel divider-list">
-          <div class="list-row"><div><div class="row-title">POST_NOTIFICATIONS</div><div class="row-meta">Android 13+ notification channel</div></div><span class="space-chip">Granted</span></div>
-          <div class="list-row"><div><div class="row-title">WorkManager + Boot Receiver</div><div class="row-meta">Re-schedules after device reboot</div></div><span class="space-chip">Ready</span></div>
-          <div class="list-row"><div><div class="row-title">OEM Battery Optimization</div><div class="row-meta">Physical hardware test pending smartphone connection</div></div><span class="space-chip due">Check OEM</span></div>
+          <div class="list-row"><div><div class="row-title">${te ? '1. నిర్ధారణ అవసరం (డ్రాఫ్ట్)' : '1. Needs Confirmation (Draft)'}</div><div class="row-meta">${te ? 'అమ్మ మొబైల్ రీచార్జ్ తేదీని నిర్ధారించండి' : 'Amma mobile recharge missing exact due time'}</div></div><button class="momo-btn secondary" style="min-height:34px;font-size:12px;" data-goto="8">Review</button></div>
+          <div class="list-row"><div><div class="row-title">${te ? '2. ఈ రోజు 18:30 IST' : '2. Due Today 18:30 IST'}</div><div class="row-meta">${te ? 'అమ్మ బిపి మందుల రీఫిల్' : 'Amma BP medicine refill'}</div></div><button class="momo-btn primary" style="min-height:34px;font-size:12px;" data-goto="11">Open</button></div>
         </div>`;
 
     case 14:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ${state.activeSpace === 'family' ? 'family' : ''}">${state.activeSpace === 'family' ? (te ? 'కుటుంబ స్పేస్ (P1)' : 'Family Space (P1)') : (te ? 'వ్యక్తిగతం మాత్రమే' : 'Private Vault')}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'వ్యక్తిగత & కుటుంబ సరిహద్దు' : 'Clear Space Boundary'}</h2>
-        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'మీ వ్యక్తిగత అప్పులు, డైరీ ఎప్పటికీ కుటుంబానికి ఆటోమేటిక్‌గా కనిపించవు.' : 'Personal items never become family-visible automatically. Trusted Circles & cross-family feeds are excluded.'}</p>
-        <div class="surface-panel" style="display:flex;flex-direction:column;gap:10px;">
-          <button class="momo-btn ${state.activeSpace === 'personal' ? 'primary' : 'secondary'} full" data-action="space-personal">
-            🔒 ${te ? 'వ్యక్తిగత ప్రైవేట్ వాల్ట్ (Active)' : 'Personal Vault · Only You'}
-          </button>
-          <button class="momo-btn ${state.activeSpace === 'family' ? 'gradient' : 'secondary'} full" data-action="space-family">
-            🏠 ${te ? 'నా కుటుంబ స్పేస్ (P1 ప్రివ్యూ)' : 'My Household Space (P1 Preview)'}
-          </button>
-        </div>
-        <div class="btn-row">
-          <button class="momo-btn secondary" style="flex:1;" data-goto="15">${te ? 'కుటుంబ జాబితాలు' : 'Shared Lists'}</button>
-          <button class="momo-btn secondary" style="flex:1;" data-goto="16">${te ? 'కుటుంబ చాట్' : 'Family Chat'}</button>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip family">${te ? 'భవిష్యత్ P1 ప్రివ్యూ' : 'Future P1 Preview'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'కుటుంబ స్పేస్ (Family)' : 'Private Family Space'}</h2>
+        <div class="banner-note warn"><span>ℹ</span><span>${te ? 'P1 రోడ్‌మ్యాప్ ప్రివ్యూ మాత్రమే — వ్యక్తిగత MVP లో బ్యాకెండ్ లేదు.' : 'Design preview only (P1 roadmap). No Trusted Circles, public feeds, or cross-family links.'}</span></div>
+        <div class="surface-panel divider-list">
+          <div class="list-row"><div><div class="row-title">${te ? 'ఉచిత ప్రైవేట్ కుటుంబ చాట్' : 'Free Private Family Chat'}</div><div class="row-meta">Amma: “సాయంత్రం పాలు తీసుకురా నాన్న”</div></div><span class="space-chip family">Free</span></div>
+          <div class="list-row"><div><div class="row-title">${te ? 'సమ్మతితో AI సూచనలు (ML-07)' : 'Consent-Based Chat AI'}</div><div class="row-meta">${state.consentChatAi ? 'Participant opt-in ON' : 'OFF by default · opt-in required'}</div></div><button class="toggle-switch ${state.consentChatAi ? 'on' : ''}" data-action="toggle-consent" aria-label="Toggle family chat consent"></button></div>
+          <div class="list-row"><div><div class="row-title">${te ? 'కిరాణా & కుటుంబ క్యాలెండర్' : 'Shared Groceries, Photos & Goals'}</div><div class="row-meta">Sona Masoori Rice (25 kg) · Private household only</div></div></div>
         </div>`;
 
     case 15:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip family">${te ? 'P1 ప్రివ్యూ · కుటుంబం' : 'P1 Preview · Household'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'కుటుంబ కిరాణా & పనులు' : 'Household Shared Lists'}</h2>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'నేను (Me)' : 'Me'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'వ్యక్తిగత ప్రొఫైల్' : 'Personal Profile'}</h2>
         <div class="surface-panel divider-list">
-          <div class="list-row"><div><div class="row-title ${te ? 't-telugu' : ''}">${te ? 'సోనా మసూరి బియ్యం (25 kg)' : 'Sona Masoori Rice (25 kg)'}</div><div class="row-meta">Added by Member A · 09:15 IST</div></div><span class="space-chip family">Open</span></div>
-          <div class="list-row"><div><div class="row-title ${te ? 't-telugu' : ''}">${te ? 'గ్యాస్ సిలిండర్ బుకింగ్' : 'LPG cylinder booking check'}</div><div class="row-meta">Confirmed by Member B · Yesterday</div></div><span class="space-chip">Done</span></div>
+          <div class="list-row"><div><div class="row-meta">SYNTHETIC PROFILE</div><div class="row-title">Mohan (Demo A) · India (IST)</div></div></div>
+          <div class="list-row"><div><div class="row-meta">AI PERSONALITY</div><div class="row-title">${esc(state.aiTone)}</div></div></div>
+          <div class="list-row"><div><div class="row-meta">MEMORY &amp; PLAN</div><div class="row-title">${state.records.length} Confirmed Records · Personal POC</div></div></div>
         </div>
-        <div class="surface-subtle"><div class="row-meta" style="margin:0;">${te ? 'ఇంటి సభ్యుల మధ్య మాత్రమే — ఇతర కుటుంబాలతో కలవదు.' : 'Strict single-household isolation. No cross-family discovery.'}</div></div>`;
+        <div class="btn-row"><button class="momo-btn secondary" style="flex:1;" data-goto="16">${te ? 'గోప్యత' : 'Privacy Controls'}</button><button class="momo-btn secondary" style="flex:1;" data-goto="17">${te ? 'సెట్టింగ్స్' : 'Settings'}</button></div>`;
 
     case 16:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip family">${te ? 'ఉచిత ప్రైవేట్ చాట్ (P1)' : 'Free Family Chat (P1)'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'కుటుంబ సందేశాలు' : 'Private Family Chat'}</h2>
-        <div class="chat-stack">
-          <div class="chat-bubble incoming ${te ? 't-telugu' : ''}"><div class="chat-sender">Amma (Sample)</div>${te ? 'సాయంత్రం పాలు మరియు కూరగాయలు తీసుకురా నాన్న.' : 'Please pick up milk and curry leaves on your way home.'}</div>
-          <div class="chat-bubble outgoing ${te ? 't-telugu' : ''}">${te ? 'సరే అమ్మా, 7 గంటలకు తీసుకొస్తాను.' : 'Sure Amma, added to our evening grocery list.'}</div>
-        </div>
-        <div class="banner-note ${state.consentChatAi ? 'ok' : 'warn'}" style="margin-top:auto;">
-          <span>${state.consentChatAi ? '✓' : '🔒'}</span>
-          <span>${state.consentChatAi ? (te ? 'సమ్మతితో AI సూచనలు ఆన్ చేయబడ్డాయి.' : 'AI chat suggestions ON (consented).') : (te ? 'AI చాట్ విశ్లేషణ ఆఫ్‌లో ఉంది (మీరు ఆన్ చేస్తేనే పనిచేస్తుంది).' : 'AI chat analysis OFF by default. Zero silent reading.')}</span>
-        </div>
-        <button class="momo-btn secondary full" data-goto="17">${te ? 'AI చాట్ సమ్మతి సెట్టింగ్స్' : 'Manage AI Chat Consent'}</button>`;
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'పూర్తి నియంత్రణ' : 'User Control'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'గోప్యతా నియంత్రణలు' : 'Privacy Controls'}</h2>
+        <div class="surface-panel divider-list">
+          <div class="list-row"><div><div class="row-title">Local Storage Evaluation</div><div class="row-meta">V0.2 Target: SQLCipher + Android Keystore (ADR-002)</div></div><span class="space-chip">Planned</span></div>
+          <div class="list-row"><div><div class="row-title">${te ? 'డేటా ఎక్స్‌పోర్ట్' : 'Export All Personal Data'}</div><div class="row-meta">Portable JSON + readable summary</div></div><button class="momo-btn secondary" style="min-height:34px;">Export</button></div>
+          <div class="list-row"><div><div class="row-title" style="color:var(--status-danger);">${te ? 'శాశ్వత తొలగింపు' : 'Permanent Deletion'}</div><div class="row-meta">Hard purge beyond V0.1 tombstones</div></div><button class="momo-btn ghost" style="min-height:34px;color:var(--status-danger);">Purge</button></div>
+        </div>`;
 
     case 17:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">${te ? 'ML-07 · సమ్మతి నియంత్రణ' : 'ML-07 · Opt-In Only'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'సమ్మతి ఆధారిత చాట్ AI' : 'Consent-Based Chat AI'}</h2>
-        <p class="t-body ${te ? 't-telugu' : ''}">${te ? 'కుటుంబ చాట్ నుండి రిమైండర్ సూచనలు రావాలంటే ప్రతి సభ్యుడి స్పష్టమైన అనుమతి తప్పనిసరి.' : 'Intelligence Core reads zero family messages unless every participant explicitly opts in.'}</p>
-        <div class="surface-panel">
-          <div class="toggle-row">
-            <div>
-              <div class="row-title ${te ? 't-telugu' : ''}">${te ? 'చాట్ సూచనలను అనుమతించు' : 'Allow Task Suggestions in Chat'}</div>
-              <div class="row-meta">${te ? 'ఎప్పుడైనా ఆపివేయవచ్చు · డ్రాఫ్ట్ నిర్ధారణ తప్పనిసరి' : 'Revocable anytime · Never auto-saves without confirmation'}</div>
-            </div>
-            <button class="toggle-switch ${state.consentChatAi ? 'on' : ''}" data-action="toggle-consent" aria-label="Toggle AI Chat Consent"></button>
-          </div>
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'సెట్టింగ్స్' : 'Settings'}</span></div>
+        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'సెట్టింగ్స్ & సౌలభ్యం' : 'Settings & Accessibility'}</h2>
+        <div class="surface-panel divider-list">
+          <div class="list-row"><div><div class="row-title">${te ? 'పెద్దవారి సౌలభ్య మోడ్' : 'Elderly Comfort Mode (1.24x)'}</div><div class="row-meta">54–56dp touch targets · high contrast</div></div><button class="toggle-switch ${state.device === 'elderly' ? 'on' : ''}" data-action="toggle-elderly" aria-label="Toggle elderly mode"></button></div>
+          <div class="list-row"><div><div class="row-title">${te ? 'థీమ్' : 'Appearance'}</div><div class="row-meta">Current: ${theme.toUpperCase()}</div></div><button class="momo-btn secondary" style="min-height:34px;" data-goto="18">Dark Preview</button></div>
+          <div class="list-row"><div><div class="row-title">${te ? 'భాష & రికవరీ' : 'Language & Secure Recovery'}</div><div class="row-meta">TE / EN · Offline-safe key guidance</div></div><button class="momo-btn secondary" style="min-height:34px;" data-goto="3">Change</button></div>
         </div>`;
 
     case 18:
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'పెద్దవారి మోడ్' : 'Elderly Comfort'}</span></div>
-        <div class="surface-panel" style="padding:20px;">
-          <h2 class="h-display ${te ? 't-telugu' : ''}" style="font-size:26px;">${te ? 'నమస్కారం! ఈ రోజు ముఖ్యమైనవి:' : 'Today’s Simple View'}</h2>
-          <p class="t-body ${te ? 't-telugu' : ''}" style="font-size:17px;margin-top:8px;">
-            ${te ? '1. సాయంత్రం 6:30 — అమ్మ బిపి మందులు' : '1. 18:30 IST — Amma BP medicine refill'}
-          </p>
-          <div style="display:flex;flex-direction:column;gap:12px;margin-top:18px;">
-            <button class="momo-btn gradient full" style="min-height:58px;font-size:16px;" data-goto="8">🎙 ${te ? 'తెలుగులో మాట్లాడండి' : 'Speak in Telugu / English'}</button>
-            <button class="momo-btn primary full" style="min-height:58px;font-size:16px;" data-action="replan">🔊 ${te ? 'ఈ రోజు వివరాలు చదివి వినిపించు' : 'Read Today Summary Aloud'}</button>
-            <button class="momo-btn secondary full" style="min-height:56px;font-size:16px;" data-goto="9">✓ ${te ? 'రిమైండర్లు చూడండి' : 'See My Reminders'}</button>
-          </div>
+        <div class="app-brand-row">${brandLockupHtml('dark', false)}<span class="space-chip">${te ? 'డార్క్ మోడ్' : 'Dark Mode'}</span></div>
+        <div class="surface-panel" style="background:#100B35;border-color:#2A2262;color:#F7F6FF;">
+          <div class="row-meta" style="color:#BDB7E3;margin-top:0;">MIDNIGHT SURFACE (#100B35) · WCAG AAA TEXT</div>
+          <h2 class="h-display" style="color:#FFFFFF;margin-top:6px;">${te ? 'రాత్రి వేళలో ప్రశాంత అనుభవం' : 'Calm Evening Clarity'}</h2>
+          <p class="t-body" style="color:#C5C0EA;margin-top:6px;">${te ? 'తక్కువ కంటి అలసటతో స్పష్టమైన తెలుగు & ఆంగ్ల పఠనం.' : 'Switch the top toolbar to Light vs Dark to inspect every screen side-by-side in both themes.'}</p>
+          <button class="momo-btn gradient full" style="margin-top:12px;" data-action="open-compare">${te ? 'లైట్ vs డార్క్ పోల్చండి' : 'Open Side-by-Side Light vs Dark'}</button>
         </div>`;
 
     case 19:
-      return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">${te ? 'పూర్తి నియంత్రణ' : 'DPDP Controls'}</span></div>
-        <h2 class="h-display ${te ? 't-telugu' : ''}">${te ? 'గోప్యత, ఎక్స్‌పోర్ట్ & తొలగింపు' : 'Privacy, Export & Erasure'}</h2>
-        <div class="surface-panel divider-list">
-          <div class="list-row"><div><div class="row-title">SQLCipher AES-256 Local DB</div><div class="row-meta">Android Keystore key · Auto-backup OFF</div></div><span class="space-chip">Active</span></div>
-          <div class="list-row"><div><div class="row-title">${te ? 'డేటా ఎక్స్‌పోర్ట్ (JSON)' : 'Export All Personal Data'}</div><div class="row-meta">${te ? 'మీ రికార్డులను ఎప్పుడైనా డౌన్‌లోడ్ చేయండి' : 'Portable human-readable + JSON archive'}</div></div><button class="momo-btn secondary" style="min-height:36px;">Export</button></div>
-          <div class="list-row"><div><div class="row-title" style="color:var(--status-danger);">${te ? 'శాశ్వత తొలగింపు (Hard Purge)' : 'Permanent Erasure'}</div><div class="row-meta">${te ? 'కేవలం టూంబ్‌స్టోన్ కాకుండా పూర్తిగా తొలగిస్తుంది' : 'True record purge + VACUUM beyond V0.1 tombstones'}</div></div><button class="momo-btn ghost" style="min-height:36px;color:var(--status-danger);">Purge</button></div>
-        </div>`;
-
-    case 20:
-    default:
       if (isWide) {
-        return `
-          <div class="dual-pane">
-            <div style="display:flex;flex-direction:column;gap:12px;">
-              ${renderScreenContent(4, lang, theme, 'phone')}
-            </div>
-            <div style="display:flex;flex-direction:column;gap:12px;border-left:1px solid var(--border-subtle);padding-left:14px;">
-              ${renderScreenContent(6, lang, theme, 'phone')}
-            </div>
-          </div>`;
+        return `<div class="dual-pane">
+          <div style="display:flex;flex-direction:column;gap:12px;">${renderScreenContent(5, lang, theme, 'phone')}</div>
+          <div style="display:flex;flex-direction:column;gap:12px;border-left:1px solid var(--border-subtle);padding-left:14px;">${renderScreenContent(6, lang, theme, 'phone')}</div>
+        </div>`;
       }
       return `
-        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">Foldable / Tablet</span></div>
-        <h2 class="h-display">${te ? 'అడాప్టివ్ 2-పేన్ లేఅవుట్' : 'Adaptive Dual-Pane Workspace'}</h2>
-        <p class="t-body">${te ? 'ట్యాబ్లెట్ లేదా ఫోల్డబుల్ ఎంచుకోండి — Today మరియు డ్రాఫ్ట్ సమీక్ష పక్కపక్కనే కనిపిస్తాయి.' : 'Switch the top form-factor control to Foldable or Tablet to inspect the live side-by-side WindowSizeClass layout.'}</p>
-        <button class="momo-btn gradient full" data-action="set-tablet">${te ? 'ట్యాబ్లెట్ మోడ్‌లో చూడండి' : 'Switch Preview to Tablet Layout'}</button>`;
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip ai">WindowSizeClass</span></div>
+        <h2 class="h-display">${te ? 'ట్యాబ్లెట్ / ఫోల్డబుల్ లేఅవుట్' : 'Adaptive Dual-Pane Layout'}</h2>
+        <p class="t-body">${te ? 'పెద్ద స్క్రీన్‌లపై Today మరియు MOMO AI పక్కపక్కనే కనిపిస్తాయి.' : 'Switch the top device bar to Foldable or Tablet to inspect the adaptive dual-pane workspace.'}</p>
+        <button class="momo-btn gradient full" data-action="set-tablet">${te ? 'ట్యాబ్లెట్ లేఅవుట్ చూడు' : 'Preview Tablet Dual-Pane'}</button>`;
+
+    case 20:
+    default: {
+      const statesMap = {
+        loading: ['⏳ Loading Local Vault...', 'Decrypting SQLCipher handle (0ms simulation).'],
+        empty: ['✨ Calm & Clear Today', 'No urgent reminders right now. Tap + to capture a thought or memory.'],
+        success: ['✓ Synced & Confirmed', 'Record saved locally with optimistic v2 and queued op_id.'],
+        error: ['⚠ Sync Timeout (Retry)', 'Could not reach sync peer. Your draft stays safely queued offline.'],
+        offline: ['● Offline Mode Active', '100% functional locally. 2 operations queued idempotently for reconnect.'],
+        denied: ['🔕 Notification Permission Denied', 'Reminders cannot alert in background. Open Android Settings to enable.'],
+        disabled: ['🔒 Demo-Only Control', 'Live cloud LLM & attachment OCR are disabled in V0.2 mock mode.'],
+        partial: ['⚠ Ambiguous Date (Partial Data)', '“Tomorrow evening” needs an explicit IST date & time before saving.'],
+        confirm: ['✋ Confirmation Required', 'AI interpretations never overwrite confirmed records without your tap.']
+      };
+      const [sTitle, sMsg] = statesMap[state.sysState] || statesMap.offline;
+      return `
+        <div class="app-brand-row">${brandLockupHtml(theme, true)}<span class="space-chip">Section 24 States</span></div>
+        <h2 class="h-display" style="font-size:20px;">${te ? 'ఆఫ్‌లైన్ & ఎర్రర్ స్థితులు' : 'Mandatory Screen States'}</h2>
+        <div class="btn-row">
+          ${Object.keys(statesMap).map(k => `<button class="momo-btn ${state.sysState === k ? 'primary' : 'secondary'}" style="min-height:30px;padding:4px 8px;font-size:11px;" data-sys="${k}">${k}</button>`).join('')}
+        </div>
+        <div class="surface-panel">
+          <div class="row-title">${esc(sTitle)}</div>
+          <p class="t-body" style="margin-top:6px;">${esc(sMsg)}</p>
+          ${state.sysState === 'error' ? `<button class="momo-btn primary" style="margin-top:10px;min-height:36px;" data-sys="success">Retry Sync</button>` : ''}
+        </div>`;
+    }
   }
 }
 
@@ -438,28 +389,32 @@ function renderDeviceFrame(screenId, lang, theme, deviceKind) {
   const scaleClass = deviceKind === 'elderly' ? 'elderly-scale' : 'normal-scale';
   const themeClass = theme === 'dark' ? 'theme-dark' : 'theme-light';
   const devClass = `device-${deviceKind}`;
-  const contentHtml = (deviceKind === 'tablet' || deviceKind === 'foldable') && screenId !== 20
+  const contentHtml = (deviceKind === 'tablet' || deviceKind === 'foldable') && screenId !== 19
     ? `<div class="dual-pane">
          <div style="display:flex;flex-direction:column;gap:12px;">${renderScreenContent(screenId, lang, theme, 'phone')}</div>
-         <div style="display:flex;flex-direction:column;gap:12px;border-left:1px solid var(--border-subtle);padding-left:14px;">${renderScreenContent(screenId === 6 ? 7 : 6, lang, theme, 'phone')}</div>
+         <div style="display:flex;flex-direction:column;gap:12px;border-left:1px solid var(--border-subtle);padding-left:14px;">${renderScreenContent(screenId === 6 ? 8 : 6, lang, theme, 'phone')}</div>
        </div>`
     : renderScreenContent(screenId, lang, theme, deviceKind);
 
-  const navTargets = [4, 5, 11, 14];
+  const navTargets = [5, 9, 6, 14, 15];
+  const navKeys = ['today', 'memory', 'ai', 'family', 'me'];
+  const navIcons = ['◉', '◈', '', '⌂', '○'];
+
   return `
     <div class="device-frame ${devClass} ${themeClass} ${scaleClass}">
       <div class="device-statusbar">
         <span>09:41 IST</span>
-        <span class="status-pill-mini"><span class="status-dot"></span>Encrypted · Offline OK</span>
+        <span class="status-pill-mini"><span class="status-dot"></span>Offline Ready · V1.1</span>
       </div>
       <div class="device-content">${contentHtml}</div>
-      <nav class="device-bottom-nav" aria-label="App navigation">
-        ${copy.nav.map((label, idx) => `
-          <button class="bnav-item ${screenMeta.nav === ['today','capture','vault','spaces'][idx] ? 'active' : ''}" data-goto="${navTargets[idx]}">
-            <span>${['◉','＋','◈','⌂'][idx]}</span>
+      <nav class="device-bottom-nav" aria-label="Five-destination app navigation">
+        ${copy.nav.map((label, idx) => {
+          const isAi = navKeys[idx] === 'ai';
+          return `<button class="bnav-item ${isAi ? 'bnav-ai' : ''} ${screenMeta.nav === navKeys[idx] ? 'active' : ''}" data-goto="${navTargets[idx]}">
+            ${isAi ? `<span class="bnav-ai-pill"><img src="${MOMO_ASSETS.symbolColor}" alt=""></span>` : `<span>${navIcons[idx]}</span>`}
             <span>${esc(label)}</span>
-          </button>
-        `).join('')}
+          </button>`;
+        }).join('')}
       </nav>
     </div>`;
 }
@@ -469,7 +424,7 @@ function renderDesignSystemView() {
   return `
     <div class="ds-container">
       <div class="ds-card">
-        <h2>Brand Identity V2.0 — Approved Lockups &amp; Numeral-1 Mark</h2>
+        <h2>Brand Identity V2.0 — Approved Numeral-1 Lockups</h2>
         <div class="lockup-grid">
           <div class="lockup-box light"><img src="${A.logoLight}" alt="Light Horizontal Lockup"><small>Light surface · Horizontal_With_Tagline_Transparent.png</small></div>
           <div class="lockup-box dark"><img src="${A.logoDark}" alt="Dark Horizontal Lockup"><small>Dark surface (#100B35) · Horizontal_With_Tagline_Dark.png</small></div>
@@ -478,20 +433,20 @@ function renderDesignSystemView() {
         </div>
       </div>
       <div class="ds-card">
-        <h2>Brand Color Tokens (colors.json) &amp; WCAG Contrast Discipline</h2>
+        <h2>MOMO Life Design System V1 — Brand &amp; Semantic Colour Discipline</h2>
         <div class="swatch-grid">
-          <div class="swatch"><div class="swatch-color" style="background:#1A0F5C;"></div><div class="swatch-info"><strong>Primary Indigo</strong><br><code>#1A0F5C</code> · AAA on white</div></div>
-          <div class="swatch"><div class="swatch-color" style="background:#6A00FF;"></div><div class="swatch-info"><strong>Intelligence Violet</strong><br><code>#6A00FF</code> · AI accent</div></div>
-          <div class="swatch"><div class="swatch-color" style="background:#FF3D8F;"></div><div class="swatch-info"><strong>Humanity Pink</strong><br><code>#FF3D8F</code> · Family/Care accent</div></div>
-          <div class="swatch"><div class="swatch-color" style="background:#FF8A00;"></div><div class="swatch-info"><strong>Energy Orange</strong><br><code>#FF8A00</code> · Due/Action accent</div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#1A0F5C;"></div><div class="swatch-info"><strong>Midnight Indigo</strong><br><code>#1A0F5C</code> · Primary anchor</div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#6A00FF;"></div><div class="swatch-info"><strong>Intelligence Violet</strong><br><code>#6A00FF</code> · Primary AI identity</div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#FF3D8F;"></div><div class="swatch-info"><strong>Humanity Pink</strong><br><code>#FF3D8F</code> · Selective Family/Care</div></div>
+          <div class="swatch"><div class="swatch-color" style="background:#FF8A00;"></div><div class="swatch-info"><strong>Energy Orange</strong><br><code>#FF8A00</code> · Selective Due/Action</div></div>
           <div class="swatch"><div class="swatch-color" style="background:#100B35;"></div><div class="swatch-info"><strong>Dark Surface</strong><br><code>#100B35</code> · Night canvas</div></div>
-          <div class="swatch"><div class="swatch-color" style="background:linear-gradient(135deg,#6A00FF,#FF3D8F,#FF8A00);"></div><div class="swatch-info"><strong>Signature Gradient</strong><br><code>Emblem / Voice Orb only</code></div></div>
+          <div class="swatch"><div class="swatch-color" style="background:linear-gradient(135deg,#6A00FF,#FF3D8F,#FF8A00);"></div><div class="swatch-info"><strong>Signature Accent</strong><br><code>Emblem / MOMO AI Orb only</code></div></div>
         </div>
       </div>
       <div class="ds-card">
-        <h2>Bilingual Typography (Plus Jakarta Sans / Inter + Noto Sans Telugu)</h2>
-        <p style="font-family:var(--font-display);font-size:22px;margin:0 0 8px;">One Life. Live It Better. — ఒకే జీవితం. మరింత మెరుగ్గా జీవించండి.</p>
-        <p style="color:var(--studio-muted);line-height:1.6;margin:0;">Sample Telugu capture: “స్నేహితుడికి ₹2,000 అప్పు ఇచ్చాను” · Line-height >= 1.5 prevents Telugu vowel/conjunct clipping across affordable Android displays.</p>
+        <h2>5-Destination Navigation &amp; SIL OFL 1.1 Bilingual Typography</h2>
+        <p style="font-family:var(--font-display);font-size:21px;margin:0 0 8px;">Today · Memory · MOMO AI · Family (P1) · Me</p>
+        <p style="color:var(--studio-muted);line-height:1.6;margin:0;">One Life. Live It Better. — ఒకే జీవితం. మరింత మెరుగ్గా జీవించండి. (Plus Jakarta Sans, Inter, Noto Sans Telugu — SIL OFL 1.1)</p>
       </div>
     </div>`;
 }
@@ -580,18 +535,20 @@ function renderAll() {
 document.addEventListener('click', e => {
   const modeBtn = e.target.closest('[data-mode]');
   if (modeBtn) { state.mode = modeBtn.dataset.mode; renderAll(); return; }
-
   const langBtn = e.target.closest('[data-lang]');
   if (langBtn) { state.lang = langBtn.dataset.lang; renderAll(); return; }
-
   const setLangBtn = e.target.closest('[data-set-lang]');
   if (setLangBtn) { state.lang = setLangBtn.dataset.setLang; renderAll(); return; }
-
   const themeBtn = e.target.closest('[data-theme]');
   if (themeBtn) { state.theme = themeBtn.dataset.theme; renderAll(); return; }
-
   const devBtn = e.target.closest('[data-device]');
   if (devBtn) { state.device = devBtn.dataset.device; renderAll(); return; }
+  const catBtn = e.target.closest('[data-cat]');
+  if (catBtn) { state.memCategory = catBtn.dataset.cat; renderAll(); return; }
+  const sysBtn = e.target.closest('[data-sys]');
+  if (sysBtn) { state.sysState = sysBtn.dataset.sys; renderAll(); return; }
+  const toneBtn = e.target.closest('[data-tone]');
+  if (toneBtn) { state.aiTone = toneBtn.dataset.tone; renderAll(); return; }
 
   const screenBtn = e.target.closest('[data-screen]');
   if (screenBtn) {
@@ -633,12 +590,9 @@ document.addEventListener('click', e => {
   const actionEl = e.target.closest('[data-action]');
   if (actionEl) {
     const act = actionEl.dataset.action;
-    if (act === 'prepare-draft') {
+    if (act === 'confirm-draft') {
       const inp = document.getElementById('protoCaptureInput');
       if (inp && inp.value.trim()) state.draft.source = inp.value.trim();
-      state.screenId = 6;
-      state.toast = '';
-    } else if (act === 'confirm-draft') {
       state.records.unshift({
         id: 'r' + Date.now(),
         kind: state.draft.kind,
@@ -646,23 +600,22 @@ document.addEventListener('click', e => {
         te: state.draft.titleTe,
         due: state.draft.due || 'Confirmed',
         amount: state.draft.amount || null,
-        status: 'active'
+        status: 'active',
+        hist: false
       });
-      state.toast = state.lang === 'te' ? 'నిర్ధారించబడింది మరియు స్థానికంగా సేవ్ చేయబడింది.' : 'Confirmed & stored in encrypted local vault.';
+      state.toast = state.lang === 'te' ? 'నిర్ధారించబడింది మరియు స్థానికంగా సేవ్ చేయబడింది.' : 'Confirmed & stored in local vault.';
     } else if (act === 'toggle-voice') {
       state.listening = !state.listening;
     } else if (act === 'toggle-consent') {
       state.consentChatAi = !state.consentChatAi;
     } else if (act === 'toggle-elderly') {
       state.device = state.device === 'elderly' ? 'phone' : 'elderly';
-    } else if (act === 'space-personal') {
-      state.activeSpace = 'personal';
-    } else if (act === 'space-family') {
-      state.activeSpace = 'family';
     } else if (act === 'replan') {
       state.replanned = true;
     } else if (act === 'set-tablet') {
       state.device = 'tablet';
+    } else if (act === 'open-compare') {
+      state.mode = 'compare';
     }
     renderAll();
   }
