@@ -1,0 +1,90 @@
+# MOMO Life Design System V2.0
+
+**Baseline:** Brand Identity V2.0 + Product Baseline V1.1  
+**Target Platforms:** Android (Smartphone, Tablet, Foldable), Companion Web Prototype  
+**Initial Languages:** English & Telugu (`తెలుగు`)
+
+---
+
+## 1. Design Philosophy
+
+MOMO Life is a **calm, private, intelligent life companion** — not a noisy productivity dashboard or social feed.
+
+1. **Clarity over card clutter:** Prefer editorial spacing, subtle hairline dividers, and focused daily priorities over dense grid widgets.
+2. **Human-in-the-loop trust:** AI suggestions always look visibly distinct from confirmed user memory (*Proposed Draft* vs *Confirmed Record*), showing source text and uncertainty badges.
+3. **Explicit space boundaries:** **Personal** (private indigo/violet aura) and **Family** (warm humanity pink/coral indicators, P1 roadmap) are visually and structurally unmistakable.
+4. **Respectful gradients:** Reserve the brand Violet→Pink→Orange gradient for the Numeral-1 emblem, active Intelligence Core voice/focus indicators, and primary confirm moments—never behind dense body text.
+5. **Bilingual & Elderly-First Ergonomics:** Native support for Telugu diacritics/matras (`line-height: 1.5`) and an instant **Elderly Comfort Mode** (`1.3x` type scale, `>= 56dp` touch targets, high-contrast surfaces, spoken-summary cues).
+
+---
+
+## 2. Color Token System
+
+### 2.1 Core Brand Tokens (from `assets/brand/v2.0/07_Brand_Tokens/colors.json`)
+- `brand.indigo`: `#1A0F5C` (Trust, Authority, Personal Vault)
+- `brand.violet`: `#6A00FF` (Intelligence Core, AI Drafts)
+- `brand.pink`: `#FF3D8F` (Care, Family Space, Humanity)
+- `brand.orange`: `#FF8A00` (Action, Due Now, Energy)
+- `brand.darkSurface`: `#100B35` (Deep Night Canvas)
+
+### 2.2 Semantic Theme Mapping
+
+| Semantic Token | Light Theme | Dark Theme | Purpose |
+|---|---|---|---|
+| `bg.canvas` | `#F8F7FC` | `#0B0724` | Calm primary background |
+| `bg.surface` | `#FFFFFF` | `#100B35` | Primary sheets & containers |
+| `bg.surfaceElevated` | `#F2EFFA` | `#19124B` | Secondary panels, draft comparison boxes |
+| `bg.personalTint` | `#EEF0FF` | `#1D1754` | Private personal vault indicators |
+| `bg.familyTint` | `#FFF0F6` | `#2B1239` | Family space boundary indicators (P1) |
+| `text.primary` | `#120E36` | `#F7F6FF` | Primary headings & body (`>= 12:1` contrast) |
+| `text.secondary` | `#4E4875` | `#BDB7E3` | Metadata, timestamps, helper labels (`>= 6.5:1`) |
+| `accent.primary` | `#1A0F5C` | `#A78BFF` | Primary interactive controls |
+| `accent.ai` | `#5B00DB` | `#B589FF` | Text-safe AI labels & badges |
+| `accent.care` | `#C71D68` | `#FF7AB2` | Text-safe Family / care accents |
+| `accent.due` | `#B85A00` | `#FFA940` | Text-safe due/renewal highlights |
+| `status.success` | `#0E7C5B` | `#4ADEA8` | Confirmed records, encrypted OK |
+| `status.warning` | `#A15C00` | `#FFC15E` | Ambiguous dates, Doze/OEM alerts |
+| `status.danger` | `#C01E3E` | `#FF758F` | Destructive actions, errors |
+| `border.subtle` | `#E3DFF2` | `#2A2262` | Hairlines & structural dividers |
+
+---
+
+## 3. Typography (English & Telugu)
+
+- **Latin / English:** `Plus Jakarta Sans` (display/headings) + `Inter` (UI/body) + `JetBrains Mono` (ISO timestamps, audit IDs, ₹ paise debug views).
+- **Telugu (`తెలుగు`):** `Noto Sans Telugu` (system fallback `Noto Serif Telugu` / Android Noto Telugu).
+- **Telugu Line-Height & Padding Rule:** Telugu vowel signs (గుణింతాలు) and stacked conjuncts (ఒత్తులు) extend above and below the baseline. All Telugu UI text **must** use `line-height >= 1.5` and `verticalPadding >= 4dp` to prevent vertical clipping.
+
+| Scale Role | Smartphone | Tablet / Foldable | Elderly Mode |
+|---|---|---|---|
+| `display` | `28sp / 34sp` | `32sp / 40sp` | `34sp / 42sp` |
+| `headline` | `22sp / 28sp` | `24sp / 32sp` | `26sp / 34sp` |
+| `title` | `17sp / 24sp` | `18sp / 26sp` | `21sp / 30sp` |
+| `body` | `15sp / 23sp` | `16sp / 24sp` | `19sp / 29sp` |
+| `label` | `13sp / 18sp` | `13sp / 18sp` | `16sp / 22sp` |
+
+---
+
+## 4. Layout, Spacing, Radii & Motion
+
+- **Spacing grid:** `4dp` base (`4, 8, 12, 16, 20, 24, 32, 48`).
+- **Corner radii:** `12dp` inputs/pills, `18dp` content panels, `24dp` bottom sheets, `999dp` voice orb & chips.
+- **Touch targets:** Minimum `48×48dp` everywhere; **`56×56dp`** in Elderly Comfort Mode.
+- **Responsive breakpoints (Material 3 WindowSizeClass):**
+  - *Compact (`< 600dp` — Smartphone):* Single-pane, bottom navigation (max 4 destinations: Today, Capture, Vault, Spaces/Settings), thumb-reachable capture bar.
+  - *Medium (`600–839dp` — Foldable Unfolded / Small Tablet):* Navigation rail + adaptive dual-column detail or side-by-side Draft Review.
+  - *Expanded (`>= 840dp` — Tablet):* Persistent rail + list-detail workspace (e.g., Today Timeline left, Intelligence Companion / Draft Review right).
+- **Micro-interactions & Performance:** Subtle `180–240ms` ease-out transitions, GPU-light alpha/scale animations only (no heavy real-time Gaussian blurs), respecting `Settings.Global.ANIMATOR_DURATION_SCALE` / `prefers-reduced-motion` for low-end 3–4 GB RAM Android devices.
+
+---
+
+## 5. Reusable Component Catalog (`MomoDesignSystem`)
+
+1. `MomoBrandHeader` — Adaptive Numeral-1 lockup (`Horizontal_With_Tagline_Transparent` on light, symbol + crisp wordmark or `Horizontal_With_Tagline_Dark` on `#100B35`), clear-space `>= 1/6` symbol width.
+2. `MomoSpaceBadge` — High-clarity pill distinguishing `Private · Only You` vs `Household Space (P1)` vs `Local Encrypted`.
+3. `MomoQuickCaptureBar` — Thumb-zone input supporting typing, Telugu/English voice trigger, and Share-Sheet paste preview.
+4. `MomoDraftReviewCard` — Side-by-side **Source Text**, **Extracted Structured Fields** (`kind`, `title`, `due_at` IST, `amount_paise` INR), **Ambiguity Warning Banner**, and explicit **Confirm & Save / Edit / Discard** actions.
+5. `MomoObligationRow` — Clean, non-cluttered row for `Renewal`, `Loan (₹)`, `Task`, or `Memory` with 1-tap `Complete` / `Reschedule` / `Inspect`.
+6. `MomoVoiceOrb` — Accessible animated waveform / pulse ring (reduced-motion safe) for Telugu/English voice interaction.
+7. `MomoConsentSwitch` — Explicit opt-in card with plain-language scope summary, participant indicator, and one-tap revocation.
+8. `MomoSyncPill` — Quiet status pill (`Offline Saved · 2 pending ops` / `Synced · Encrypted`).

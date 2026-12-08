@@ -29,3 +29,9 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+# Android / Gradle local config & signing secrets
+local.properties
+.gradle/
+*.jks
+*.keystore
+captures/

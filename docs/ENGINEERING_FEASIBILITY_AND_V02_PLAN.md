@@ -124,3 +124,24 @@ V0.2 remains an **internal engineering spike** using **synthetic data only**. No
 3. Measured 50 TE + 50 EN accuracy and projected per-household inference cost report delivered.
 4. Threat model updated and reviewed; zero real PII or secrets in repository.
 5. Founder sign-off on stack ADR and Phase 2 MVP scope.
+
+---
+
+## 7. V0.2 Pre-Implementation Visual Approval Gate & Supporting Documents
+
+Per founder direction, full native Android implementation waits until the visual identity and 20-screen UX prototype are approved:
+- [Brand Identity V2.0 Audit](BRAND_AUDIT_V2.0.md)
+- [MOMO Life Design System V2.0](DESIGN_SYSTEM_V2.0.md)
+- [Android Environment Readiness & Device Test Protocol](ANDROID_ENV_READINESS.md)
+- [Architecture Decision Records (ADR-001 to ADR-005)](adr/README.md)
+- Interactive 20-screen Visual Prototype: `design/prototype-v0.2/`
+
+---
+
+## 8. V0.2 Security & Privacy Assessment Summary
+
+1. **Zero secrets & zero live PII:** All V0.2 prototypes and test suites use synthetic personas/records (`demo-a`, `demo-b`, synthetic TE/EN test cases). `local.properties`, `.gradle/`, and signing keystores are excluded via `.gitignore`.
+2. **Encryption at rest:** Local Android persistence moves from POC plaintext SQLite to `Room` + `SQLCipher` + Android Keystore (`ADR-002`), with unencrypted Android Auto-Backup disabled.
+3. **Human-confirmed Intelligence Core:** No AI model writes directly to confirmed records; all proposals remain drafts until explicit user confirmation, and telemetry omits raw personal/financial/chat text (`ADR-004`).
+4. **Space isolation & exclusions:** Personal spaces never leak into Family spaces (`ML-06`/`ML-07` remain P1-gated); Trusted Circles, cross-family networking, public feeds, and followers are permanently excluded.
+
