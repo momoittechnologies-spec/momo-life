@@ -13,7 +13,7 @@
 | `experiments/poc-v0.1` JS Check (`node --check app/ui.js`) | POC browser UI syntax | **PASSED** (exit 0) | No syntax defects. |
 | `experiments/poc-v0.1/tests/browser_smoke.py` | Playwright headless browser check | **NOT EXECUTED** | `playwright` not installed in environment; kept isolated/optional. |
 | `design/prototype-v0.2` JS & Python Checks (`node --check`, `py_compile`) | Visual prototype `screens.js`, `app.js`, `serve.py` | **PASSED** | Zero syntax errors. |
-| `design/prototype-v0.2` Browser & DOM Audit (`http://127.0.0.1:8780`, `chromeless=1`) | 58 captures (20 Light `390×844`, 20 Dark `390×844`, 9 Telugu, 4 Elderly, 4 Foldable/Tablet, Design System), keyboard Tab order, Splash auto-transition | **58/58 PASSED** | `0` horizontal overflows, `0` touch targets `<44px`, `0` broken images, `0` console errors; fixed Light `--accent-due` (`#B85A00` -> `#964600`) for WCAG AA; minor `26–40px` vertical scroll in `1.24x` Elderly Mode (`05 · Today`). |
+| `design/prototype-v0.3` Browser, Contrast & E2E Audit (`http://127.0.0.1:8781`, `chromeless=1`) | 60 captures (20 Light `390×844`, 20 Dark `390×844`, 10 Telugu, 5 Comfort Mode, 4 unique Foldable/Tablet, Design System), local SIL OFL fonts, 12 mandatory E2E user journeys | **60/60 & 12/12 PASSED** | `0` horizontal overflows, `0` touch targets below min (`<44px` / `<54px`), `0` low-contrast buttons (`<4.5:1`), `0` broken images, `0` console errors; caught & fixed Today button delegation bug in J09 and Comfort date/time overflow. |
 | Native Android Physical-Device Tests | TalkBack, IME keyboard insets, Doze, reboot, OEM battery savers, SQLCipher latency | **PENDING HARDWARE** | `adb devices -l` returned no attached physical smartphone; deferred to Stage F. |
 
 ---

@@ -1,0 +1,150 @@
+/* Local SIL OFL 1.1 Variable Fonts — zero external network dependency */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('fonts/PlusJakartaSans-Variable.ttf') format('truetype');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('fonts/Inter-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Telugu';
+  src: url('fonts/NotoSansTelugu-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Brand Identity V2.0 */
+  --momo-primary-indigo: #1A0F5C;
+  --momo-intelligence-violet: #6A00FF;
+  --momo-humanity-pink: #FF3D8F;
+  --momo-energy-orange: #FF8A00;
+  --momo-dark-surface: #100B35;
+  --momo-brand-gradient: linear-gradient(135deg, #6A00FF 0%, #FF3D8F 52%, #FF8A00 100%);
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, sans-serif;
+  --font-body: 'Inter', 'Noto Sans Telugu', system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Studio Shell */
+  --studio-bg: #0C0921;
+  --studio-panel: #141034;
+  --studio-border: rgba(183, 169, 255, 0.16);
+  --studio-text: #F5F3FF;
+  --studio-muted: #A9A2D4;
+
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-light {
+  --bg-canvas: #FAF9FE;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EEEBF8;
+  --bg-subtle: #F4F2FA;
+  --bg-personal: #EEF0FF;
+  --bg-family: #FFF0F6;
+  --bg-ai: #F5F0FF;
+  --bg-due: #FFF3E5;
+
+  --text-primary: #120E36;
+  --text-secondary: #48426E;
+  --text-muted: #615B87;
+
+  /* Solid high-contrast interactive colors */
+  --btn-primary-bg: #1A0F5C;
+  --btn-primary-fg: #FFFFFF;
+  --btn-ai-bg: #5400CC;
+  --btn-ai-fg: #FFFFFF;
+  --btn-sec-bg: #EEEBF8;
+  --btn-sec-fg: #1A0F5C;
+  --btn-danger-bg: #B81432;
+  --btn-danger-fg: #FFFFFF;
+
+  --accent-primary: #1A0F5C;
+  --accent-ai: #5400CC;
+  --accent-care: #A81856;
+  --accent-due: #8F4200;
+
+  --status-success: #0C6E50;
+  --status-success-bg: #E6F6F0;
+  --status-warning: #8F4200;
+  --status-warning-bg: #FFF3E5;
+  --status-danger: #B81432;
+  --status-danger-bg: #FFEBEF;
+
+  --border-subtle: #E6E2F3;
+  --border-strong: #CFC9E8;
+  --shadow-hairline: 0 1px 2px rgba(26, 15, 92, 0.04);
+  --shadow-sheet: 0 -10px 30px rgba(18, 14, 54, 0.14);
+  color-scheme: light;
+}
+
+.theme-dark {
+  --bg-canvas: #0A0720;
+  --bg-surface: #100B35;
+  --bg-elevated: #1E1754;
+  --bg-subtle: #161144;
+  --bg-personal: #1B1550;
+  --bg-family: #2C123B;
+  --bg-ai: #22145A;
+  --bg-due: #2D1B10;
+
+  --text-primary: #F7F6FF;
+  --text-secondary: #C6C0EB;
+  --text-muted: #9D96CC;
+
+  --btn-primary-bg: #C6B4FF;
+  --btn-primary-fg: #100B35;
+  --btn-ai-bg: #6A00FF;
+  --btn-ai-fg: #FFFFFF;
+  --btn-sec-bg: #1E1754;
+  --btn-sec-fg: #F4F2FF;
+  --btn-danger-bg: #D92B4B;
+  --btn-danger-fg: #FFFFFF;
+
+  --accent-primary: #C6B4FF;
+  --accent-ai: #C29BFF;
+  --accent-care: #FF8DC0;
+  --accent-due: #FFB357;
+
+  --status-success: #5EE6B5;
+  --status-success-bg: rgba(94, 230, 181, 0.14);
+  --status-warning: #FFC56B;
+  --status-warning-bg: rgba(255, 197, 107, 0.15);
+  --status-danger: #FF8299;
+  --status-danger-bg: rgba(255, 130, 153, 0.16);
+
+  --border-subtle: #28205E;
+  --border-strong: #3D3382;
+  --shadow-hairline: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-sheet: 0 -12px 34px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+.comfort-scale {
+  --text-scale: 1.24;
+  --touch-min: 54px;
+}
+
+.normal-scale {
+  --text-scale: 1;
+  --touch-min: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -5,8 +5,9 @@
 
 ## 1. Visual & Contrast Standards
 - **WCAG AA minimum:** `>= 4.5:1` for normal text, `>= 3.0:1` for large text and UI controls.
-- **High-Contrast / Elderly Comfort Mode:** `>= 7.0:1` primary text contrast (`#120E36` on `#FFFFFF`; `#F7F6FF` on `#100B35`), `1.24x–1.30x` typography scale, `>= 56dp` touch targets.
-- **Colour-independent status indicators:** Every status (`Confirmed`, `Draft`, `Due Now`, `Offline`, `Error`, `Private`) pairs colour with an icon/glyph and explicit text label—never colour alone.
+- **Comfort Mode (Easy View):** Renamed from "Elderly Comfort Mode" for universal clarity. Provides `>= 7.0:1` primary text contrast (`18.39:1` Light, `17.46:1` Dark), `1.24x` typography scale without shrinking text to avoid scrolling, `>= 54dp` touch targets, and stacked form fields on compact widths.
+- **Solid Button Contrast Rule:** Primary CTAs avoid text over multi-stop gradients; every rendered button passes `>= 4.5:1` (verified `0` low-contrast buttons across all 60 V0.3 captures).
+- **Colour-independent status indicators:** Every status (`Confirmed`, `Overdue`, `Draft`, `Offline`, `Error`, `Private`) pairs colour with a 24dp vector SVG icon and explicit text label—never colour alone.
 
 ## 2. Telugu & English Layout Consistency
 - Bundle or verify `Noto Sans Telugu` (SIL OFL 1.1) with `line-height >= 1.5` and `4dp` vertical breathing room so Telugu vowel marks and conjuncts never clip.

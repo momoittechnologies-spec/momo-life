@@ -55,10 +55,12 @@ MOMO Life is a **calm, private, intelligent life companion** — simple on the o
 
 ## 3. Typography & Commercial Font Licensing (English & Telugu)
 
-- **Latin / English:** `Plus Jakarta Sans` (variable font, display/headings) + `Inter` (variable font, UI/body) + `JetBrains Mono` (timestamps, IDs, debug views).
-- **Telugu (`తెలుగు`):** `Noto Sans Telugu` (variable weight `400–700`, system fallback Android Noto Telugu).
-- **Commercial Distribution Licensing:** All four font families (`Plus Jakarta Sans`, `Inter`, `Noto Sans Telugu`, `JetBrains Mono`) are licensed under the **SIL Open Font License 1.1 (OFL-1.1)**, permitting free bundling and commercial distribution inside proprietary Android/iOS/web applications without royalties.
-- **Telugu Line-Height & Padding Rule:** Telugu vowel signs (గుణింతాలు) and stacked conjuncts (ఒత్తులు) extend above and below the baseline. All Telugu UI text **must** use `line-height >= 1.5` and `verticalPadding >= 4dp` to prevent vertical clipping.
+- **Latin / English:** `Plus Jakarta Sans` (variable font, display/headings) + `Inter` (variable font, UI/body) + system monospace fallback.
+- **Telugu (`తెలుగు`):** `Noto Sans Telugu` (variable weight `100–900`).
+- **Locally Bundled Font Assets (`design/prototype-v0.3/fonts/`):** `PlusJakartaSans-Variable.ttf`, `Inter-Variable.ttf`, `NotoSansTelugu-Variable.ttf`, and their `OFL-*.txt` license files are bundled directly for 100% offline rendering without external CDN calls.
+- **Commercial Distribution Licensing:** All bundled families are licensed under the **SIL Open Font License 1.1 (OFL-1.1)**, permitting free bundling and commercial distribution inside proprietary Android/iOS/web applications without royalties.
+- **Button Contrast Rule (V0.3):** Use solid high-contrast primary buttons (`#1A0F5C` / `#FFFFFF` at `16.58:1` Light; `#C6B4FF` / `#100B35` at `10.14:1` Dark; `#5400CC` / `#FFFFFF` at `9.34:1` AI violet). Reserve the multicolour Brand V2.0 gradient strictly for the Numeral-1 emblem and Voice orb halo.
+- **Telugu Line-Height & Padding Rule:** Telugu vowel signs (గుణింతాలు) and stacked conjuncts (ఒత్తులు) extend above and below the baseline. All Telugu UI text **must** use `line-height >= 1.55` and `verticalPadding >= 4dp` to prevent vertical clipping.
 
 | Scale Role | Smartphone | Tablet / Foldable | Elderly Mode |
 |---|---|---|---|
