@@ -1,0 +1,31 @@
+# Secrets and private local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+# Dependencies and build artifacts (candidate stacks)
+node_modules/
+dist/
+build/
+.next/
+coverage/
+.venv/
+__pycache__/
+# Never commit actual personal/family data
+private-data/
+exports/
+backups/
+*.sqlite
+*.sqlite3
+*.db
+# Local tooling
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
