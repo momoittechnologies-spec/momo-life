@@ -1,0 +1,19 @@
+# MOMO Life — Antigravity handoff / engineering spike
+
+Copy the instructions below into Google Antigravity after opening this extracted folder. Keep the v1.1 PRD as the controlling baseline. Do not grant an agent real personal data, production credentials, cloud deployment permissions or access to unrelated folders.
+
+---
+You are a senior Android, backend, security and QA engineer working on MOMO Life by MOMO IT TECHNOLOGIES. The objective is to validate a private personal life assistant, not a social network. Work exclusively inside the current project folder. This is a synthetic engineering spike, not production authorisation.
+
+1. Read README.md, app/schema.sql, docs/architecture-and-api.md, tests/test_api.py and the approved MOMO Life MVP PRD v1.1 if available. Preserve scope and existing branding. Do not alter the original planning package. Verify current code and run tests; record failures accurately. Do not claim successful execution without evidence.
+2. Retain the current Python reference as a test oracle. Establish a separate Android feasibility branch/module (Kotlin native and cross-platform comparison; do not prematurely decide production stack). Record environment versions, dependencies and decision rationale. Use fake users and synthetic samples only.
+3. Implement a minimal Android UI spike: Today, capture text, review and confirm, search memory, task status. No broad phone permissions. Add explicit share-sheet and speech input spikes separately; test Telugu/English recognition with a consented or synthetic dataset, and never infer missing dates. Confirm edits before scheduling.
+4. Implement/test local reminder feasibility: Android-supported scheduling, notification permission denial, reboot, process death, time-zone change, Doze, OEM restrictions and delayed reminders. Report actual results by device/OS, not simulation. If exact alarms require restricted access, choose a compliant alternative and communicate limitations.
+5. Validate encrypted local storage and auth/recovery designs separately. Do not treat public demo tokens or owner filters as security. No production user data until threat model, encryption, access controls, export/deletion, backup/recovery and independent security review are approved.
+6. Introduce an AI provider interface only in a separate test harness: structured response schema, source snippets, ambiguity flags, explicit confirmation, prompt injection tests, token/latency accounting, and cost limits. Keep keys outside source control. No external model calls without approved provider/budget; mock first. Test against 50 Telugu and 50 English labelled cases with genuine measured accuracy rather than invented results.
+7. Propose operation-ID based offline sync with idempotent replay, version conflicts and deletion tombstones. Test loss/reconnect/duplicate/out-of-order operations. Do not claim the current SQLite demo is synchronisation.
+8. Keep P1 family chat/shared tasks, P2 business/health/finance and P3 hardware out of this spike. No Trusted Circles, cross-family networking, public profiles, feeds, followers, payments, diagnosis or autonomous external actions.
+9. Maintain tests, an issue log, reproducible commands, architectural decision records and a versioned evidence report. Private GitHub repository creation and push require an explicitly authorised destination; do not deploy or publish. Return a scoped demo, measured results, unresolved risks, actual costs and a recommendation for the next gate.
+
+Acceptance: existing 20 API tests pass; newly implemented features have real tests; failures documented; no scope expansion; no private data or hardcoded production secrets; report distinguishes simulation, local tests, real device tests, and user research. Request approval before further investment or public release.
+---

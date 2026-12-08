@@ -1,19 +1,30 @@
-# Roadmap and quality gates
+# Roadmap and quality gates (V1.1 baseline)
 
-No dates, owners or budget have been approved; sequencing below is proposed. Status as of 8 December 2026: planning baseline, no application implemented.
+No commercial launch dates, external owners, or production budgets have been approved; sequencing below is proposed.
+**Status as of 9 December 2026:** Engineering POC v0.1 (`experiments/poc-v0.1/`) imported and verified (20/20 Python backend API tests passing with zero warnings; synthetic-only deterministic P0 subset). Full mobile/Android app, real authentication, encryption, notifications, offline sync, and AI models remain unimplemented.
 
 | Phase | Deliverables | Exit gate |
 |---|---|---|
-| 0 Discovery | Founder/family interviews, baseline metrics, scoped MVP, brand/trademark review, threat model, ADRs | Confirm priority problems, consent model and feasibility |
-| 1 Prototype | Private notes/reminders, recurring tasks, shared lists, offline sync spike, simple AI proposals | Usability and permission-boundary tests pass |
-| 2 Controlled MVP | Auth, persistence, notifications, sync, audit, deletion/export, opt-in AI; internal use | No critical security defects; restore and recovery tested; measurable usefulness |
-| 3 Consented pilot | Small household cohort, feedback, reliability measurements; evaluate chat/media as separate gated extension | Demonstrated repeat use and trust, independent security review, support process |
-| 4 SaaS readiness | Pricing validation, legal/privacy review, subscription operations, support, partner due diligence | Explicit management GO, no unresolved high-risk issues |
-| 5 Expansion | Evaluate health archive, goals, trip planning, partner services, family-to-family collaboration | Feature-specific privacy and safety gates |
-| 6 Hardware discovery | Research companion device use cases and feasibility | Evidence, unit economics, security lifecycle and separate investment approval |
+| 0 Discovery & Baseline | Founder/family interviews, V1.1 baseline alignment, POC v0.1 import & audit, threat model, initial ADRs, trademark review | Confirm priority problems, consent model, V1.1 scope boundaries, and technical feasibility |
+| 1a Engineering POC v0.1 (Completed — local spike) | Deterministic capture -> draft -> human confirmation -> SQLite lifecycle (`memory`, `task`, `renewal`, `loan`), English/Telugu keyword stub, owner isolation checks | 20/20 backend API integration tests pass cleanly without warnings (`experiments/poc-v0.1/`) |
+| 1b Engineering Spike V0.2 (Proposed next) | Stack ADR, minimal Android UI spike (Personal P0), real device reminder/Doze/OEM reliability matrix, encrypted SQLite/auth spike, offline op-ID sync spike, gated AI test harness (50 EN + 50 TE synthetic cases) | Real-device notification report, sync replay tests, security/encryption spike review, measured AI harness accuracy & cost report, founder approval |
+| 2 Controlled MVP (Personal P0) | Auth & recovery, encrypted persistence, reliable notifications, offline sync, audit, permanent deletion/export, opt-in Intelligence Core proposals; internal founder/family use | No critical/high security defects; restore and recovery tested; measurable usefulness in Telugu & English |
+| 3 Consented Pilot (Personal + Family P1) | Small India household cohort; free private family chat, shared lists, family-only media, strictly consent-based AI chat analysis | Demonstrated repeat use and trust, independent security review, India privacy/DPDP check, support runbook |
+| 4 SaaS & Business Readiness | Pricing validation, legal/privacy sign-off, subscription operations, support, transparent Business partner due diligence | Explicit management GO, no unresolved high-risk issues |
+| 5 Ecosystem Expansion (P2) | Evaluate gated Personal/Family/Business features: health archive, goals, trip planning, verified partner services (no cross-family/social networking) | Feature-specific privacy, safety, and regulatory gates |
+| 6 MOMO Life Devices Discovery (P3) | Research companion hardware use cases, device compatibility, and unit economics | Validated user need, lifecycle security, and separate investment approval |
+
+*Note: Trusted Circles, family-to-family / cross-family networking, public social feeds, followers, and community networking are permanently excluded from all phases.*
 
 ## QA matrix
-Unit: recurrence, timezone and permissions. Integration: identity, membership, sync and retries. End-to-end: private vs shared items, reminder completion, revocation, export/deletion. Security: cross-tenant access, injection, secret scanning, session theft, recovery. Accessibility: screen reader, contrast, localization. Reliability: offline transitions, interrupted notifications, backup restore. AI: grounded suggestions, refusal of unsafe action, consent boundaries and false-positive review.
+- **Unit:** recurrence, timezone/IST-UTC conversion, INR paise validation, state transitions, and permissions.
+- **Integration:** identity, household membership, idempotent operation-ID sync, retries, and optimistic conflict handling.
+- **End-to-end:** private vs. family-shared items, draft review/confirmation, reminder completion, revocation, export/permanent deletion, browser UI smoke tests.
+- **Device & OS compatibility (India Android focus):** WorkManager/AlarmManager delivery across Doze, reboot, process death, timezone change, permission denial, and OEM battery savers.
+- **Security:** cross-tenant access, prompt/SQL injection, secret scanning, encrypted local storage, session theft, account recovery.
+- **Accessibility & Localization:** screen reader, contrast, Telugu and English script rendering, voice/share input evaluation.
+- **Reliability:** offline transitions, interrupted sync/notifications, backup restore drills.
+- **AI (Intelligence Core):** grounded suggestions with source snippets, refusal of unsafe/unauthorized actions, consent boundaries, and 50 EN + 50 TE accuracy/cost benchmarks.
 
 ## Success measures
-Track weekly active households, reminder completion, missed obligations, time saved, opt-in adoption, sync/notification reliability, support burden and privacy incidents. Set numerical targets after baseline collection. Use consenting cohorts and avoid collecting unnecessary raw content. Stop or redesign on meaningful privacy harms or poor retention.
+Track weekly active households, reminder completion rate, missed obligations, coordination time saved, opt-in AI adoption, sync/notification delivery reliability, support burden, and privacy incidents. Set numerical targets after baseline collection. Use consenting cohorts only and avoid collecting unnecessary raw content. Stop or redesign on meaningful privacy harms or poor retention.

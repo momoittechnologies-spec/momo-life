@@ -1,0 +1,25 @@
+test_01_requires_demo_token (test_api.API.test_01_requires_demo_token) ... ok
+test_02_draft_not_record (test_api.API.test_02_draft_not_record) ... ok
+test_03_confirm_and_due (test_api.API.test_03_confirm_and_due) ... ok
+test_04_confirm_replay (test_api.API.test_04_confirm_replay) ... ok
+test_05_reject (test_api.API.test_05_reject) ... ok
+test_06_ambiguous_date (test_api.API.test_06_ambiguous_date) ... ok
+test_07_naive_time (test_api.API.test_07_naive_time) ... ok
+test_08_telugu_amount (test_api.API.test_08_telugu_amount) ... ok
+test_09_owner_isolation (test_api.API.test_09_owner_isolation) ... ok
+test_10_draft_isolation (test_api.API.test_10_draft_isolation) ... ok
+test_11_conflict_and_completion (test_api.API.test_11_conflict_and_completion) ... ok
+test_12_delete_tombstone (test_api.API.test_12_delete_tombstone) ... ok
+test_13_search (test_api.API.test_13_search) ... ok
+test_14_reschedule (test_api.API.test_14_reschedule) ... ok
+test_15_injection_rejected (test_api.API.test_15_injection_rejected) ... ok
+test_16_invalid_amount (test_api.API.test_16_invalid_amount) ... ok
+test_17_cross_origin (test_api.API.test_17_cross_origin) ... ok
+test_18_persistence (test_api.API.test_18_persistence) ... ok
+test_19_cancel (test_api.API.test_19_cancel) ... ok
+test_20_invalid_kind (test_api.API.test_20_invalid_kind) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 1.378s
+
+OK
