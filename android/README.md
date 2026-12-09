@@ -49,18 +49,20 @@ Controlled native Android implementation of **MOMO Life Personal** (**One Life. 
 
 ## Verified Build & Pixel 6 Emulator Evidence
 
-- **Unit tests (`MomoLifeCoreTest`):** **5/5 passed** (`0.089s`) covering Wednesday `2026-12-09` clock derivation, overdue/non-overdue split (`2:00 PM` vs `5:30 PM`), ISO/natural date stripping & Telugu paise parsing, stale/ambiguous/duplicate confirmation guards, and record edit/complete/delete lifecycle.
-- **Debug APK (`app-debug.apk`):** Built cleanly (`42,090,960` bytes).
+- **Version (`0.2.1-f2`, `versionCode = 2`):** Built cleanly (`42,398,086` bytes, SHA-256 `f84cd1aa4043bae7daf5bf4ef189a87633ebfdd83fca963e50ded48accf7007f`).
+- **Unit tests (`MomoLifeCoreTest`):** **6/6 passed** (`0.158s`) covering `ReferenceClock`, ISO/natural date stripping & Telugu paise parsing, stale/ambiguous/duplicate confirmation guards, persistent repository reload + `draftId` replay protection, and `PrivacyLogger` sensitive-field redaction.
+- **Room Schema (`ExportSchema = true`):** Exported `app/schemas/com.momoit.momolife.data.MomoVaultDatabase/1.json`.
 - **Pixel 6 Emulator (`sdk_gphone64_x86_64`, ADB):**
-  - Cold launch: `2,197 ms` | Hot resume: `85 ms` | Active memory (`dumpsys meminfo`): `121,836 KB` `TOTAL PSS` | `AndroidRuntime:E` logcat: `0` exceptions.
-  - On-device encrypted storage evaluation created `databases/momo_eval_synthetic.sqlite3` (`8,192` bytes, `0600`) inside app-private storage.
-  - Verified screenshots stored in `../docs/qa/android-mvp-screenshots/`.
+  - Cold launch: `2,491 ms` (fresh install), `1,533 ms` (cold relaunch after `am force-stop`), `0` crashes (`AndroidRuntime:E`), **0 Android permissions requested**.
+  - **Real Persistence Proof:** Confirmed a Telugu hand-loan (`స్నేహితుడికి ₹2,000 అప్పు ఇచ్చాను`), executed `adb shell am force-stop com.momoit.momolife.mvp`, relaunched directly into `Today` (`onboarded = true`), and verified the new Telugu record remained present in `Memory`.
+  - **Ciphertext Byte Proof:** Raw bytes of `databases/momo_vault.db` on device (`head -c 32`) showed high-entropy SQLCipher ciphertext (not `SQLite format 3`), and plaintext byte grep for `Airtel` returned `0` matches.
+  - **PrivacyLogger Logcat Proof:** Emitted only sanitized event tokens (`event=vault_loaded count=7`, `event=record_confirmed recordId=r_... kind=LOAN`).
 
 ---
 
 ## Honest MVP Scope & Limitations
 
-- **Synthetic in-memory working set + SQLCipher probe:** Active UI state starts from synthetic fixtures (`LifeRepository.kt`) and runs an on-device Android Keystore + SQLCipher probe (`eval_probe` table) to validate native ABI packaging and key wrapping. Full `Room` schema migration and disk persistence of every user edit remain Stage F+ work.
+- **Local Device Encryption Scope (Stage F.2):** Active personal records, draft confirmations, and preferences persist on device via **Room `2.7.1` + `net.zetetic:sqlcipher-android:4.6.1`** using an Android Keystore (`AES/GCM/NoPadding`) wrapped CSPRNG 256-bit DEK (`allowBackup="false"` + `dataExtractionRules`). Not yet synced to remote FastAPI/PostgreSQL (`ADR-003`).
 - **Deterministic mock AI only:** `DeterministicMockIntelligenceProvider` performs local English/Telugu regex and keyword classification (`₹0.00` API cost). No live LLM network call occurs.
 - **Physical device tests pending:** Hardware OEM Doze/battery-restriction behavior, TalkBack screen reader ergonomics, and physical fingerprint/biometric gate are still **pending physical smartphone** availability.
 - **Explicit scope boundary:** Personal MVP only — no Family E2EE messaging, Business workflows, Trusted Circles, or public social feeds.

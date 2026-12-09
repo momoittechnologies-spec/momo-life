@@ -4,22 +4,28 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.momoit.momolife.core.AppDestination
 import com.momoit.momolife.core.AppLanguage
 import com.momoit.momolife.ui.components.MomoBottomNavigation
+import com.momoit.momolife.ui.components.MomoDangerButton
 import com.momoit.momolife.ui.components.MomoNavigationRail
+import com.momoit.momolife.ui.components.MomoPrimaryButton
+import com.momoit.momolife.ui.components.MomoSecondaryButton
 import com.momoit.momolife.ui.screens.*
 import com.momoit.momolife.ui.theme.LocalMomoColors
 import com.momoit.momolife.ui.theme.MomoLifeTheme
@@ -48,6 +54,12 @@ fun MomoLifeAppShell(vm: MomoViewModel, useRail: Boolean) {
     val colors = LocalMomoColors.current
     val te = vm.language == AppLanguage.TE
     val dest = vm.destination
+
+    if (vm.vaultInitialized && (vm.vaultHealth.invalidated || vm.vaultHealth.recoverableError)) {
+        VaultRecoveryScreen(vm = vm, te = te)
+        return
+    }
+
     val isOnboarding = dest in listOf(
         AppDestination.SPLASH,
         AppDestination.WELCOME,
@@ -101,5 +113,67 @@ fun MomoLifeAppShell(vm: MomoViewModel, useRail: Boolean) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VaultRecoveryScreen(vm: MomoViewModel, te: Boolean) {
+    val colors = LocalMomoColors.current
+    var confirmReset by remember { mutableStateOf(false) }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bgCanvas)
+            .padding(24.dp)
+    ) {
+        Surface(
+            color = colors.bgSurface,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, colors.borderStrong),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(20.dp)) {
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = colors.accentDue)
+                Text(
+                    text = if (te) "స్థానిక వాల్ట్ తెరవడం కుదరలేదు" else "Encrypted Vault Locked",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = if (te) vm.vaultHealth.consumerSummaryTe else vm.vaultHealth.consumerSummaryEn,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
+                MomoPrimaryButton(
+                    label = if (te) "మళ్ళీ ప్రయత్నించండి" else "Retry Unlock",
+                    onClick = { vm.retryVaultUnlock() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                MomoSecondaryButton(
+                    label = if (te) "కొత్తగా రీసెట్ చేయి" else "Reset Local Vault...",
+                    onClick = { confirmReset = true },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text(if (te) "స్థానిక డేటాను తొలగించాలా?" else "Reset Encrypted Local Vault?") },
+            text = { Text(if (te) "మీ స్థానిక రికార్డులన్నీ తొలగించబడి కొత్త కీతో ప్రారంభమవుతాయి." else "This permanently deletes existing encrypted local data and restores synthetic samples.") },
+            confirmButton = {
+                MomoDangerButton(if (te) "రీసెట్ చేయి" else "Reset Vault", onClick = {
+                    confirmReset = false
+                    vm.resetEncryptedVaultAfterConsent()
+                })
+            },
+            dismissButton = {
+                MomoSecondaryButton(if (te) "రద్దు" else "Cancel", onClick = { confirmReset = false })
+            }
+        )
     }
 }

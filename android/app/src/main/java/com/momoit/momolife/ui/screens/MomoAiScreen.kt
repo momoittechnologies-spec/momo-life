@@ -150,7 +150,7 @@ fun MomoAiScreen(vm: MomoViewModel) {
                                                 MomoPrimaryButton(
                                                     label = if (te) "నిర్ధారించు" else "Confirm",
                                                     onClick = {
-                                                        if (!vm.confirmDraft(prop)) vm.openProposalInCapture(prop)
+                                                        vm.confirmDraft(prop) { vm.openProposalInCapture(prop) }
                                                     },
                                                     useAiAccent = true,
                                                     modifier = Modifier.weight(1f)
@@ -167,13 +167,35 @@ fun MomoAiScreen(vm: MomoViewModel) {
                         }
                     }
                 }
+                if (vm.isAiThinking) {
+                    item(key = "ai_thinking") {
+                        Surface(
+                            color = colors.bgSurface,
+                            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 5.dp),
+                            border = BorderStroke(1.dp, colors.borderSubtle)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Image(painter = painterResource(R.drawable.brand_symbol_color), contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(
+                                    text = if (te) "ఆలోచిస్తున్నాను..." else "Preparing draft...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MomoComposerBar(
                 value = vm.aiComposerText,
-                onValueChange = { vm.aiComposerText = it },
+                onValueChange = { vm.updateAiComposer(it) },
                 placeholder = if (te) "ఏదైనా చెప్పండి..." else "Tell me anything...",
                 onSubmit = { vm.sendAiMessage() }
             )

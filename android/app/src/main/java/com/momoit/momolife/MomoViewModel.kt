@@ -5,21 +5,45 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.momoit.momolife.core.*
-import com.momoit.momolife.data.ConfirmResult
-import com.momoit.momolife.data.LifeRepository
-import com.momoit.momolife.data.SqlCipherVaultEvaluation
-import com.momoit.momolife.data.VaultEvaluationStatus
+import com.momoit.momolife.data.*
 import com.momoit.momolife.intelligence.DeterministicMockIntelligenceProvider
 import com.momoit.momolife.intelligence.IntelligenceTelemetry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Arrays
 import java.util.UUID
 
-class MomoViewModel(application: Application) : AndroidViewModel(application) {
+class MomoViewModel(
+    application: Application,
+    private val savedState: SavedStateHandle
+) : AndroidViewModel(application) {
     val clock = ReferenceClock()
-    val repository = LifeRepository(clock)
     val intelligence = DeterministicMockIntelligenceProvider()
+
+    private var vaultDb: MomoVaultDatabase? = null
+    var repository = LifeRepository(clock)
+        private set
+
+    var vaultInitialized by mutableStateOf(false)
+        private set
+
+    var vaultHealth by mutableStateOf(
+        VaultHealthStatus(
+            encryptedActive = false,
+            keystoreBacked = false,
+            consumerSummaryEn = "Unlocking local storage...",
+            consumerSummaryTe = "స్థానిక నిల్వను తెరుస్తోంది...",
+            diagnosticDetail = "Initializing Room + SQLCipher"
+        )
+    )
+        private set
 
     var destination by mutableStateOf(AppDestination.SPLASH)
         private set
@@ -36,10 +60,22 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
     var companionTone by mutableStateOf("Calm & Concise")
         private set
 
-    var records by mutableStateOf(repository.allRecords())
+    var records by mutableStateOf<List<LifeRecord>>(emptyList())
         private set
-    var quickCaptureText by mutableStateOf("")
-    var aiComposerText by mutableStateOf("")
+
+    var quickCaptureText by mutableStateOf(savedState.get<String>(KEY_QUICK_CAPTURE) ?: "")
+        private set
+    var aiComposerText by mutableStateOf(savedState.get<String>(KEY_AI_COMPOSER) ?: "")
+        private set
+    var memoryQuery by mutableStateOf(savedState.get<String>(KEY_MEM_QUERY) ?: "")
+        private set
+    var memoryCategory by mutableStateOf<RecordKind?>(null)
+    var selectedRecordId by mutableStateOf("r6")
+    var revealMasked by mutableStateOf(false)
+
+    var isAiThinking by mutableStateOf(false)
+        private set
+
     var aiMessages by mutableStateOf(
         listOf(
             AiMessage(
@@ -59,27 +95,190 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
     )
         private set
 
-    var currentDraft by mutableStateOf(
-        intelligence.interpret("Airtel prepaid recharge ₹299 on 2026-12-09T18:00:00+05:30").first
-    )
+    var currentDraft by mutableStateOf(restoreDraftOrDefault())
         private set
     var lastTelemetry by mutableStateOf<IntelligenceTelemetry?>(null)
         private set
     var statusNotice by mutableStateOf<String?>(null)
         private set
 
-    var memoryQuery by mutableStateOf("")
-    var memoryCategory by mutableStateOf<RecordKind?>(null)
-    var selectedRecordId by mutableStateOf("r6")
-    var revealMasked by mutableStateOf(false)
+    init {
+        openVaultAsync()
+    }
 
-    var vaultEvaluation by mutableStateOf(
-        SqlCipherVaultEvaluation.verifyEncryptedVault(application.applicationContext)
+    private fun restoreDraftOrDefault(): DraftProposal {
+        val defaultDraft = intelligence.interpret("Airtel prepaid recharge ₹299 on 2026-12-09T18:00:00+05:30").first
+        val savedSource = savedState.get<String>(KEY_DRAFT_SOURCE) ?: return defaultDraft
+        val savedKind = runCatching { RecordKind.valueOf(savedState.get<String>(KEY_DRAFT_KIND) ?: "") }.getOrNull() ?: defaultDraft.kind
+        val dueDate = savedState.get<String>(KEY_DRAFT_DATE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val dueTime = savedState.get<String>(KEY_DRAFT_TIME)?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        return DraftProposal(
+            draftId = savedState.get<String>(KEY_DRAFT_ID) ?: defaultDraft.draftId,
+            source = savedSource,
+            kind = savedKind,
+            title = savedState.get<String>(KEY_DRAFT_TITLE) ?: defaultDraft.title,
+            dueDate = dueDate,
+            dueTime = dueTime,
+            amountStr = savedState.get<String>(KEY_DRAFT_AMOUNT) ?: "",
+            notes = savedState.get<String>(KEY_DRAFT_NOTES) ?: "",
+            reminderPref = defaultDraft.reminderPref,
+            ambiguous = savedState.get<Boolean>(KEY_DRAFT_AMBIGUOUS) ?: defaultDraft.ambiguous,
+            stale = savedState.get<Boolean>(KEY_DRAFT_STALE) ?: false
+        )
+    }
+
+    private fun saveDraftState(d: DraftProposal) {
+        savedState[KEY_DRAFT_ID] = d.draftId
+        savedState[KEY_DRAFT_SOURCE] = d.source
+        savedState[KEY_DRAFT_KIND] = d.kind.name
+        savedState[KEY_DRAFT_TITLE] = d.title
+        savedState[KEY_DRAFT_DATE] = d.dueDate?.toString()
+        savedState[KEY_DRAFT_TIME] = d.dueTime?.toString()
+        savedState[KEY_DRAFT_AMOUNT] = d.amountStr
+        savedState[KEY_DRAFT_NOTES] = d.notes
+        savedState[KEY_DRAFT_AMBIGUOUS] = d.ambiguous
+        savedState[KEY_DRAFT_STALE] = d.stale
+    }
+
+    private fun openVaultAsync() {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>().applicationContext
+            val outcome = withContext(Dispatchers.IO) {
+                when (val keyRes = VaultKeyManager.obtainDatabaseKey(ctx)) {
+                    is VaultKeyResult.Unlocked -> {
+                        val dek = keyRes.dek
+                        try {
+                            val db = MomoVaultDatabase.openEncrypted(ctx, dek)
+                            vaultDb = db
+                            val store = RoomSqlCipherVaultStore(db) { LifeRepository.sampleRecords() }
+                            val repo = LifeRepository(clock, store)
+                            val prefs = repo.load()
+                            Triple(
+                                repo,
+                                prefs,
+                                VaultHealthStatus(
+                                    encryptedActive = true,
+                                    keystoreBacked = true,
+                                    consumerSummaryEn = "Protected on this device with local encryption",
+                                    consumerSummaryTe = "స్థానిక ఎన్‌క్రిప్షన్‌తో మీ పరికరంలో సురక్షితంగా ఉంది",
+                                    diagnosticDetail = "Room + SQLCipher 4.6.1 (${MomoVaultDatabase.DB_NAME}) + AndroidKeyStore AES-GCM"
+                                )
+                            )
+                        } catch (t: Throwable) {
+                            PrivacyLogger.warnEvent("vault_open_failed", t.javaClass.simpleName)
+                            Triple(
+                                null,
+                                null,
+                                VaultHealthStatus(
+                                    encryptedActive = false,
+                                    keystoreBacked = true,
+                                    recoverableError = true,
+                                    consumerSummaryEn = "Could not open your encrypted local storage.",
+                                    consumerSummaryTe = "మీ ఎన్‌క్రిప్టెడ్ స్థానిక నిల్వను తెరవలేకపోయాము.",
+                                    diagnosticDetail = "Room/SQLCipher open error (${t.javaClass.simpleName})"
+                                )
+                            )
+                        } finally {
+                            Arrays.fill(dek, 0.toByte())
+                        }
+                    }
+                    is VaultKeyResult.KeyInvalidated -> Triple(
+                        null,
+                        null,
+                        VaultHealthStatus(
+                            encryptedActive = false,
+                            keystoreBacked = false,
+                            invalidated = true,
+                            consumerSummaryEn = "Device security key changed—vault needs reset or recovery.",
+                            consumerSummaryTe = "పరికర సెక్యూరిటీ కీ మారింది—రికవరీ అవసరం.",
+                            diagnosticDetail = keyRes.reason
+                        )
+                    )
+                    is VaultKeyResult.Error -> Triple(
+                        null,
+                        null,
+                        VaultHealthStatus(
+                            encryptedActive = false,
+                            keystoreBacked = false,
+                            recoverableError = true,
+                            consumerSummaryEn = "Local security key is temporarily unavailable.",
+                            consumerSummaryTe = "స్థానిక సెక్యూరిటీ కీ తాత్కాలికంగా అందుబాటులో లేదు.",
+                            diagnosticDetail = keyRes.reason
+                        )
+                    )
+                }
+            }
+
+            outcome.first?.let { repo ->
+                repository = repo
+                records = repo.allRecords()
+            }
+            outcome.second?.let { p ->
+                userName = p.userName
+                language = p.language
+                companionTone = p.companionTone
+                themePreference = p.themePreference
+                comfortMode = p.comfortMode
+                onboarded = p.onboarded
+            }
+            vaultHealth = outcome.third
+            vaultInitialized = true
+        }
+    }
+
+    fun retryVaultUnlock() {
+        vaultInitialized = false
+        openVaultAsync()
+    }
+
+    fun resetEncryptedVaultAfterConsent() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { vaultDb?.close() }
+                vaultDb = null
+                VaultKeyManager.resetKeyAndDatabaseFiles(
+                    getApplication<Application>().applicationContext,
+                    MomoVaultDatabase.DB_NAME
+                )
+            }
+            vaultInitialized = false
+            openVaultAsync()
+        }
+    }
+
+    private fun currentPrefs() = PersistedAppPrefs(
+        userName = userName,
+        language = language,
+        companionTone = companionTone,
+        themePreference = themePreference,
+        comfortMode = comfortMode,
+        onboarded = onboarded
     )
-        private set
+
+    private fun persistPrefs() {
+        val snapshot = currentPrefs()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { repository.savePreferences(snapshot) }
+        }
+    }
+
+    fun updateQuickCapture(value: String) {
+        quickCaptureText = value
+        savedState[KEY_QUICK_CAPTURE] = value
+    }
+
+    fun updateAiComposer(value: String) {
+        aiComposerText = value
+        savedState[KEY_AI_COMPOSER] = value
+    }
+
+    fun updateMemoryQuery(value: String) {
+        memoryQuery = value
+        savedState[KEY_MEM_QUERY] = value
+    }
 
     fun completeSplash() {
-        if (destination == AppDestination.SPLASH) {
+        if (destination == AppDestination.SPLASH && vaultInitialized) {
             destination = if (onboarded) AppDestination.TODAY else AppDestination.WELCOME
         }
     }
@@ -88,6 +287,7 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
         onboarded = true
         destination = AppDestination.TODAY
         statusNotice = null
+        persistPrefs()
     }
 
     fun navigateTo(dest: AppDestination) {
@@ -97,22 +297,27 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateLanguage(lang: AppLanguage) {
         language = lang
+        persistPrefs()
     }
 
     fun updateTheme(pref: ThemePreference) {
         themePreference = pref
+        persistPrefs()
     }
 
     fun toggleComfortMode() {
         comfortMode = !comfortMode
+        persistPrefs()
     }
 
     fun updateName(name: String) {
         userName = name
+        persistPrefs()
     }
 
     fun updateTone(tone: String) {
         companionTone = tone
+        persistPrefs()
     }
 
     fun openQuickCaptureToDraft() {
@@ -120,15 +325,18 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
         if (text.isNotEmpty()) {
             val (draft, tel) = intelligence.interpret(text)
             currentDraft = draft
+            saveDraftState(draft)
             lastTelemetry = tel
-            quickCaptureText = ""
+            updateQuickCapture("")
         }
         statusNotice = null
         destination = AppDestination.CAPTURE
     }
 
     fun onDraftSourceEdited(newSource: String) {
-        currentDraft = currentDraft.copy(source = newSource, stale = true)
+        val updated = currentDraft.copy(source = newSource, stale = true)
+        currentDraft = updated
+        saveDraftState(updated)
         statusNotice = null
     }
 
@@ -137,6 +345,7 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
         if (text.isBlank()) return
         val (draft, tel) = intelligence.interpret(text)
         currentDraft = draft
+        saveDraftState(draft)
         lastTelemetry = tel
         statusNotice = null
     }
@@ -152,7 +361,7 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
         val effectiveDate = if (kind == RecordKind.MEMORY) null else dueDate
         val effectiveTime = if (kind == RecordKind.MEMORY) null else dueTime
         val ambiguous = (kind == RecordKind.TASK || kind == RecordKind.RENEWAL) && effectiveDate == null
-        currentDraft = currentDraft.copy(
+        val updated = currentDraft.copy(
             kind = kind,
             title = title,
             dueDate = effectiveDate,
@@ -161,107 +370,162 @@ class MomoViewModel(application: Application) : AndroidViewModel(application) {
             notes = notes,
             ambiguous = ambiguous
         )
+        currentDraft = updated
+        saveDraftState(updated)
     }
 
-    fun confirmDraft(draftToSave: DraftProposal = currentDraft): Boolean {
-        return when (val res = repository.confirmDraft(draftToSave)) {
-            is ConfirmResult.Saved -> {
-                records = repository.allRecords()
-                statusNotice = if (language == AppLanguage.TE) "నిర్ధారించబడింది మరియు సేవ్ చేయబడింది." else "Confirmed and saved."
-                true
-            }
-            is ConfirmResult.DuplicateIgnored -> {
-                statusNotice = if (language == AppLanguage.TE) "ఈ డ్రాఫ్ట్ ఇప్పటికే సేవ్ చేయబడింది." else "Already confirmed — duplicate prevented."
-                false
-            }
-            is ConfirmResult.ValidationFailed -> {
-                statusNotice = if (language == AppLanguage.TE) res.reasonTe else res.reasonEn
-                false
+    fun confirmDraft(
+        draftToSave: DraftProposal = currentDraft,
+        onValidationFailure: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) { repository.confirmDraft(draftToSave) }
+            when (res) {
+                is ConfirmResult.Saved -> {
+                    records = repository.allRecords()
+                    statusNotice = if (language == AppLanguage.TE) "నిర్ధారించబడింది మరియు సేవ్ చేయబడింది." else "Confirmed and saved."
+                }
+                is ConfirmResult.DuplicateIgnored -> {
+                    statusNotice = if (language == AppLanguage.TE) "ఈ డ్రాఫ్ట్ ఇప్పటికే సేవ్ చేయబడింది." else "Already confirmed — duplicate prevented."
+                }
+                is ConfirmResult.ValidationFailed -> {
+                    statusNotice = if (language == AppLanguage.TE) res.reasonTe else res.reasonEn
+                    onValidationFailure?.invoke()
+                }
             }
         }
     }
 
     fun sendAiMessage(overrideText: String? = null) {
         val text = (overrideText ?: aiComposerText).trim()
-        if (text.isEmpty()) return
-        aiComposerText = ""
+        if (text.isEmpty() || isAiThinking) return
+        updateAiComposer("")
         val userMsg = AiMessage(
             id = "u_${UUID.randomUUID().toString().take(6)}",
             isUser = true,
             textEn = text,
             textTe = text
         )
-        val low = text.lowercase()
-        val reply = if (low.contains("due") || low.contains("today") || text.contains("ఈ రోజు")) {
-            val todayItems = records.filter {
-                val b = clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind)
-                b == RecordBucket.OVERDUE || b == RecordBucket.TODAY
+        aiMessages = aiMessages + userMsg
+        isAiThinking = true
+        viewModelScope.launch {
+            delay(180L)
+            val low = text.lowercase()
+            val reply = if (low.contains("due") || low.contains("today") || text.contains("ఈ రోజు")) {
+                val todayItems = records.filter {
+                    val b = clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind)
+                    b == RecordBucket.OVERDUE || b == RecordBucket.TODAY
+                }
+                val namesEn = todayItems.joinToString(", ") { it.titleEn }.ifBlank { "nothing urgent" }
+                val namesTe = todayItems.joinToString(", ") { it.titleTe }.ifBlank { "ఏమీ లేవు" }
+                AiMessage(
+                    id = "a_${UUID.randomUUID().toString().take(6)}",
+                    isUser = false,
+                    textEn = "You have ${todayItems.size} item(s) for today: $namesEn.",
+                    textTe = "ఈ రోజు ${todayItems.size} అంశాలు ఉన్నాయి: $namesTe.",
+                    sourceRecordIds = todayItems.take(2).map { it.id }
+                )
+            } else {
+                val (proposal, tel) = intelligence.interpret(text)
+                lastTelemetry = tel
+                AiMessage(
+                    id = "a_${UUID.randomUUID().toString().take(6)}",
+                    isUser = false,
+                    textEn = intelligence.humanSummary(proposal, clock, telugu = false),
+                    textTe = intelligence.humanSummary(proposal, clock, telugu = true),
+                    proposal = proposal
+                )
             }
-            val namesEn = todayItems.joinToString(", ") { it.titleEn }.ifBlank { "nothing urgent" }
-            val namesTe = todayItems.joinToString(", ") { it.titleTe }.ifBlank { "ఏమీ లేవు" }
-            AiMessage(
-                id = "a_${UUID.randomUUID().toString().take(6)}",
-                isUser = false,
-                textEn = "You have ${todayItems.size} item(s) for today: $namesEn.",
-                textTe = "ఈ రోజు ${todayItems.size} అంశాలు ఉన్నాయి: $namesTe.",
-                sourceRecordIds = todayItems.take(2).map { it.id }
-            )
-        } else {
-            val (proposal, tel) = intelligence.interpret(text)
-            lastTelemetry = tel
-            AiMessage(
-                id = "a_${UUID.randomUUID().toString().take(6)}",
-                isUser = false,
-                textEn = intelligence.humanSummary(proposal, clock, telugu = false),
-                textTe = intelligence.humanSummary(proposal, clock, telugu = true),
-                proposal = proposal
-            )
+            aiMessages = aiMessages + reply
+            isAiThinking = false
         }
-        aiMessages = aiMessages + userMsg + reply
     }
 
     fun clearAiChat() {
         aiMessages = emptyList()
+        isAiThinking = false
     }
 
     fun openProposalInCapture(proposal: DraftProposal) {
         currentDraft = proposal
+        saveDraftState(proposal)
         destination = AppDestination.CAPTURE
     }
 
     fun markCompleted(id: String) {
-        repository.markCompleted(id)
-        records = repository.allRecords()
-        statusNotice = if (language == AppLanguage.TE) "పూర్తయినట్లు గుర్తించబడింది." else "Marked as done."
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.markCompleted(id) }
+            records = repository.allRecords()
+            statusNotice = if (language == AppLanguage.TE) "పూర్తయినట్లు గుర్తించబడింది." else "Marked as done."
+        }
     }
 
     fun snoozeOneHour(id: String) {
-        repository.snoozeOneHour(id)
-        records = repository.allRecords()
-        statusNotice = if (language == AppLanguage.TE) "+1 గంట వాయిదా వేయబడింది." else "Snoozed for 1 hour."
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.snoozeOneHour(id) }
+            records = repository.allRecords()
+            statusNotice = if (language == AppLanguage.TE) "+1 గంట వాయిదా వేయబడింది." else "Snoozed for 1 hour."
+        }
     }
 
     fun reschedule(id: String, date: LocalDate, time: LocalTime) {
-        repository.reschedule(id, date, time)
-        records = repository.allRecords()
-        statusNotice = if (language == AppLanguage.TE) "కొత్త సమయం సేవ్ చేయబడింది." else "Rescheduled cleanly."
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.reschedule(id, date, time) }
+            records = repository.allRecords()
+            statusNotice = if (language == AppLanguage.TE) "కొత్త సమయం సేవ్ చేయబడింది." else "Rescheduled cleanly."
+        }
     }
 
     fun editRecord(id: String, newTitle: String, newNotes: String) {
-        repository.editRecord(id, newTitle, newNotes, language == AppLanguage.TE)
-        records = repository.allRecords()
-        statusNotice = if (language == AppLanguage.TE) "మార్పులు సేవ్ చేయబడ్డాయి." else "Record updated."
+        val te = language == AppLanguage.TE
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.editRecord(id, newTitle, newNotes, te) }
+            records = repository.allRecords()
+            statusNotice = if (te) "మార్పులు సేవ్ చేయబడ్డాయి." else "Record updated."
+        }
     }
 
     fun deleteRecord(id: String) {
-        repository.deleteRecord(id)
-        records = repository.allRecords()
-        statusNotice = if (language == AppLanguage.TE) "రికార్డు తొలగించబడింది." else "Sample record deleted."
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.deleteRecord(id) }
+            records = repository.allRecords()
+            statusNotice = if (language == AppLanguage.TE) "రికార్డు తొలగించబడింది." else "Sample record deleted."
+        }
+    }
+
+    fun restoreSampleData() {
+        viewModelScope.launch {
+            val prefs = withContext(Dispatchers.IO) { repository.resetSampleData(keepOnboarded = true) }
+            records = repository.allRecords()
+            onboarded = prefs.onboarded
+            statusNotice = if (language == AppLanguage.TE) "నమూనా డేటా పునరుద్ధరించబడింది." else "Sample records restored."
+        }
     }
 
     fun openMemoryDetail(id: String) {
         selectedRecordId = id
         revealMasked = false
         destination = AppDestination.MEMORY
+    }
+
+    override fun onCleared() {
+        runCatching { vaultDb?.close() }
+        super.onCleared()
+    }
+
+    private companion object {
+        const val KEY_QUICK_CAPTURE = "quick_capture_text"
+        const val KEY_AI_COMPOSER = "ai_composer_text"
+        const val KEY_MEM_QUERY = "memory_query"
+        const val KEY_DRAFT_ID = "draft_id"
+        const val KEY_DRAFT_SOURCE = "draft_source"
+        const val KEY_DRAFT_KIND = "draft_kind"
+        const val KEY_DRAFT_TITLE = "draft_title"
+        const val KEY_DRAFT_DATE = "draft_date"
+        const val KEY_DRAFT_TIME = "draft_time"
+        const val KEY_DRAFT_AMOUNT = "draft_amount"
+        const val KEY_DRAFT_NOTES = "draft_notes"
+        const val KEY_DRAFT_AMBIGUOUS = "draft_ambiguous"
+        const val KEY_DRAFT_STALE = "draft_stale"
     }
 }

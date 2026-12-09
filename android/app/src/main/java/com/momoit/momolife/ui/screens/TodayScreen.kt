@@ -111,16 +111,32 @@ fun TodayScreen(vm: MomoViewModel) {
                     }
                     Text(briefMsg, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                     if (overdueItems.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MomoPrimaryButton(
-                                label = if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time",
-                                onClick = { showReplanSheet = true },
-                                useAiAccent = true
-                            )
-                            MomoSecondaryButton(
-                                label = if (te) "MOMO AI" else "Ask MOMO AI",
-                                onClick = { vm.navigateTo(AppDestination.MOMO_AI) }
-                            )
+                        if (vm.comfortMode) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                MomoPrimaryButton(
+                                    label = if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time",
+                                    onClick = { showReplanSheet = true },
+                                    useAiAccent = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                MomoSecondaryButton(
+                                    label = if (te) "MOMO AI" else "Ask MOMO AI",
+                                    onClick = { vm.navigateTo(AppDestination.MOMO_AI) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MomoPrimaryButton(
+                                    label = if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time",
+                                    onClick = { showReplanSheet = true },
+                                    useAiAccent = true
+                                )
+                                MomoSecondaryButton(
+                                    label = if (te) "MOMO AI" else "Ask MOMO AI",
+                                    onClick = { vm.navigateTo(AppDestination.MOMO_AI) }
+                                )
+                            }
                         }
                     }
                 }
@@ -129,7 +145,7 @@ fun TodayScreen(vm: MomoViewModel) {
             // Inline Quick Capture bar
             MomoComposerBar(
                 value = vm.quickCaptureText,
-                onValueChange = { vm.quickCaptureText = it },
+                onValueChange = { vm.updateQuickCapture(it) },
                 placeholder = if (te) "ఏదైనా చెప్పండి..." else "Tell me anything...",
                 onSubmit = { vm.openQuickCaptureToDraft() },
                 onVoiceHint = { vm.navigateTo(AppDestination.MOMO_AI) }
@@ -310,6 +326,8 @@ fun TodayScreen(vm: MomoViewModel) {
     }
 
     if (showQuickPrefsSheet) {
+        var showDiagnostics by remember { mutableStateOf(false) }
+        var confirmRestore by remember { mutableStateOf(false) }
         ModalBottomSheet(onDismissRequest = { showQuickPrefsSheet = false }, containerColor = colors.bgSurface) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
                 Text(if (te) "సెట్టింగ్స్ & సౌలభ్యం" else "Appearance & Comfort", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
@@ -334,8 +352,57 @@ fun TodayScreen(vm: MomoViewModel) {
                     MomoSecondaryButton("English", onClick = { vm.updateLanguage(AppLanguage.EN) }, modifier = Modifier.weight(1f))
                     MomoSecondaryButton("తెలుగు", onClick = { vm.updateLanguage(AppLanguage.TE) }, modifier = Modifier.weight(1f))
                 }
+                HorizontalDivider(color = colors.borderSubtle)
+                Surface(
+                    color = colors.bgSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = if (te) vm.vaultHealth.consumerSummaryTe else vm.vaultHealth.consumerSummaryEn,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            MomoSecondaryButton(
+                                label = if (showDiagnostics) "Hide Details" else "Storage Details",
+                                onClick = { showDiagnostics = !showDiagnostics },
+                                singleLine = true,
+                                compactPadding = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MomoSecondaryButton(
+                                label = if (te) "నమూనా డేటా" else "Restore Samples",
+                                onClick = { confirmRestore = true },
+                                singleLine = true,
+                                compactPadding = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (showDiagnostics) {
+                            Text(vm.vaultHealth.diagnosticDetail, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
             }
+        }
+        if (confirmRestore) {
+            AlertDialog(
+                onDismissRequest = { confirmRestore = false },
+                title = { Text(if (te) "నమూనా డేటాను పునరుద్ధరించాలా?" else "Restore Sample Items?") },
+                text = { Text(if (te) "ప్రస్తుత జాబితాను మళ్ళీ నమూనా అంశాలతో భర్తీ చేస్తుంది." else "Replaces current local records with the initial synthetic sample items.") },
+                confirmButton = {
+                    MomoDangerButton(if (te) "పునరుద్ధరించు" else "Restore", onClick = {
+                        confirmRestore = false
+                        vm.restoreSampleData()
+                    })
+                },
+                dismissButton = {
+                    MomoSecondaryButton(if (te) "రద్దు" else "Cancel", onClick = { confirmRestore = false })
+                }
+            )
         }
     }
 }

@@ -2,6 +2,7 @@ package com.momoit.momolife.data
 
 import com.momoit.momolife.core.DraftProposal
 import com.momoit.momolife.core.LifeRecord
+import com.momoit.momolife.core.PrivacyLogger
 import com.momoit.momolife.core.RecordKind
 import com.momoit.momolife.core.RecordStatus
 import com.momoit.momolife.core.ReferenceClock
@@ -16,16 +17,31 @@ sealed class ConfirmResult {
 }
 
 class LifeRepository(
-    val clock: ReferenceClock = ReferenceClock()
+    val clock: ReferenceClock = ReferenceClock(),
+    private val store: VaultStore = InMemoryVaultStore(sampleRecords())
 ) {
-    private val records = sampleRecords().toMutableList()
-    private val confirmedDrafts = mutableMapOf<String, String>()
+    private val records = mutableListOf<LifeRecord>()
+    private var loaded = false
+
+    suspend fun load(): PersistedAppPrefs {
+        val (loadedRecords, prefs) = store.loadInitialSnapshot()
+        records.clear()
+        records.addAll(loadedRecords)
+        loaded = true
+        PrivacyLogger.debugEvent("vault_loaded", mapOf("count" to records.size.toString()))
+        return prefs
+    }
+
+    private suspend fun ensureLoaded() {
+        if (!loaded) load()
+    }
 
     fun allRecords(): List<LifeRecord> = records.toList()
 
     fun findById(id: String): LifeRecord? = records.firstOrNull { it.id == id }
 
-    fun confirmDraft(draft: DraftProposal): ConfirmResult {
+    suspend fun confirmDraft(draft: DraftProposal): ConfirmResult {
+        ensureLoaded()
         if (draft.stale) {
             return ConfirmResult.ValidationFailed(
                 "Source text changed. Re-interpret before saving.",
@@ -54,7 +70,8 @@ class LifeRepository(
                 "అప్పుకు మొత్తం తప్పనిసరి."
             )
         }
-        confirmedDrafts[draft.draftId]?.let { existingId ->
+        store.findConfirmedRecordId(draft.draftId)?.let { existingId ->
+            PrivacyLogger.debugEvent("confirm_duplicate_ignored", mapOf("draftId" to draft.draftId, "recordId" to existingId))
             return ConfirmResult.DuplicateIgnored(existingId)
         }
 
@@ -75,38 +92,49 @@ class LifeRepository(
             status = RecordStatus.ACTIVE,
             reminderPref = draft.reminderPref
         )
+        store.insertRecord(rec, draft.draftId)
         records.add(0, rec)
-        confirmedDrafts[draft.draftId] = rec.id
+        PrivacyLogger.debugEvent("record_confirmed", mapOf("recordId" to rec.id, "kind" to rec.kind.name))
         return ConfirmResult.Saved(rec)
     }
 
-    fun markCompleted(id: String): LifeRecord? {
+    suspend fun markCompleted(id: String): LifeRecord? {
+        ensureLoaded()
         val idx = records.indexOfFirst { it.id == id }
         if (idx < 0) return null
         val updated = records[idx].copy(status = RecordStatus.COMPLETED, version = records[idx].version + 1)
+        store.updateRecord(updated)
         records[idx] = updated
+        PrivacyLogger.debugEvent("record_completed", mapOf("recordId" to id, "version" to updated.version.toString()))
         return updated
     }
 
-    fun snoozeOneHour(id: String): LifeRecord? {
+    suspend fun snoozeOneHour(id: String): LifeRecord? {
+        ensureLoaded()
         val idx = records.indexOfFirst { it.id == id }
         if (idx < 0) return null
         val cur = records[idx]
         val nextTime = (cur.dueTime ?: LocalTime.of(15, 30)).plusHours(1)
         val updated = cur.copy(dueTime = nextTime, snoozedLabel = "Snoozed +1 hour", version = cur.version + 1)
+        store.updateRecord(updated)
         records[idx] = updated
+        PrivacyLogger.debugEvent("record_snoozed", mapOf("recordId" to id, "version" to updated.version.toString()))
         return updated
     }
 
-    fun reschedule(id: String, date: LocalDate, time: LocalTime): LifeRecord? {
+    suspend fun reschedule(id: String, date: LocalDate, time: LocalTime): LifeRecord? {
+        ensureLoaded()
         val idx = records.indexOfFirst { it.id == id }
         if (idx < 0) return null
         val updated = records[idx].copy(dueDate = date, dueTime = time, snoozedLabel = "", version = records[idx].version + 1)
+        store.updateRecord(updated)
         records[idx] = updated
+        PrivacyLogger.debugEvent("record_rescheduled", mapOf("recordId" to id, "version" to updated.version.toString()))
         return updated
     }
 
-    fun editRecord(id: String, newTitle: String, newNotes: String, telugu: Boolean): LifeRecord? {
+    suspend fun editRecord(id: String, newTitle: String, newNotes: String, telugu: Boolean): LifeRecord? {
+        ensureLoaded()
         val idx = records.indexOfFirst { it.id == id }
         if (idx < 0) return null
         val cur = records[idx]
@@ -115,11 +143,32 @@ class LifeRepository(
         } else {
             cur.copy(titleEn = newTitle, notesEn = newNotes, version = cur.version + 1)
         }
+        store.updateRecord(updated)
         records[idx] = updated
+        PrivacyLogger.debugEvent("record_edited", mapOf("recordId" to id, "version" to updated.version.toString()))
         return updated
     }
 
-    fun deleteRecord(id: String): Boolean = records.removeIf { it.id == id }
+    suspend fun deleteRecord(id: String): Boolean {
+        ensureLoaded()
+        val removed = store.deleteRecord(id)
+        records.removeIf { it.id == id }
+        if (removed) PrivacyLogger.debugEvent("record_deleted", mapOf("recordId" to id))
+        return removed
+    }
+
+    suspend fun savePreferences(prefs: PersistedAppPrefs) {
+        ensureLoaded()
+        store.savePreferences(prefs)
+    }
+
+    suspend fun resetSampleData(keepOnboarded: Boolean): PersistedAppPrefs {
+        val prefs = store.resetToSeeds(sampleRecords(), keepOnboarded)
+        records.clear()
+        records.addAll(store.loadInitialSnapshot().first)
+        PrivacyLogger.debugEvent("vault_reset_to_seeds", mapOf("count" to records.size.toString()))
+        return prefs
+    }
 
     companion object {
         fun sampleRecords(): List<LifeRecord> = listOf(
@@ -156,7 +205,7 @@ class LifeRepository(
                 dueDate = LocalDate.of(2026, 12, 10),
                 dueTime = LocalTime.of(10, 0),
                 amountPaise = 185000,
-                notesEn = "Sona Masoori 25 kg bag and sunflower oil.",
+                notesEn = "Sona Masoori rice 25 kg bag and cold-pressed groundnut oil.",
                 notesTe = "సోనా మసూరి బియ్యం 25 కేజీలు మరియు వంట నూనె.",
                 source = "Monthly groceries ₹1,850 on 2026-12-10T10:00:00+05:30",
                 confirmedAt = "2026-12-08 20:10 IST"

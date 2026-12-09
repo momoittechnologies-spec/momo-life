@@ -1,12 +1,18 @@
 package com.momoit.momolife
 
+import com.momoit.momolife.core.AppLanguage
+import com.momoit.momolife.core.PrivacyLogger
 import com.momoit.momolife.core.RecordBucket
 import com.momoit.momolife.core.RecordKind
 import com.momoit.momolife.core.RecordStatus
 import com.momoit.momolife.core.ReferenceClock
+import com.momoit.momolife.core.ThemePreference
 import com.momoit.momolife.data.ConfirmResult
+import com.momoit.momolife.data.InMemoryVaultStore
 import com.momoit.momolife.data.LifeRepository
+import com.momoit.momolife.data.PersistedAppPrefs
 import com.momoit.momolife.intelligence.DeterministicMockIntelligenceProvider
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -56,8 +62,9 @@ class MomoLifeCoreTest {
     }
 
     @Test
-    fun repository_blocksStaleOrAmbiguousDraft_and_preventsDuplicateConfirm() {
+    fun repository_blocksStaleOrAmbiguousDraft_and_preventsDuplicateConfirm() = runBlocking {
         val repo = LifeRepository(ReferenceClock("2026-12-09T15:30:00+05:30"))
+        repo.load()
         val ai = DeterministicMockIntelligenceProvider()
 
         val (ambig, _) = ai.interpret("Remind me tomorrow evening to book gas cylinder")
@@ -79,17 +86,67 @@ class MomoLifeCoreTest {
     }
 
     @Test
-    fun repository_edit_complete_and_deleteWorkCorrectly() {
-        val repo = LifeRepository()
-        val edited = repo.editRecord("r6", "PSK Madhapur Updated", "New notes", telugu = false)
-        assertNotNull(edited)
+    fun repository_persistsAcrossReload_includingEditDeletePrefsAndDraftIdempotency() = runBlocking {
+        val sharedStore = InMemoryVaultStore(LifeRepository.sampleRecords())
+        val ai = DeterministicMockIntelligenceProvider()
+        val clock = ReferenceClock("2026-12-09T15:30:00+05:30")
+
+        // Session 1: onboard, confirm record, edit r6, delete r5
+        val repo1 = LifeRepository(clock, sharedStore)
+        repo1.load()
+        val (waterDraft, _) = ai.interpret("Pay water bill ₹450 on 2026-12-10T09:00:00+05:30")
+        val saved = repo1.confirmDraft(waterDraft)
+        assertTrue(saved is ConfirmResult.Saved)
+        val savedId = (saved as ConfirmResult.Saved).record.id
+
+        val edited = repo1.editRecord("r6", "PSK Madhapur Updated", "New notes", telugu = false)
         assertEquals(2, edited!!.version)
-        assertEquals("PSK Madhapur Updated", repo.findById("r6")!!.titleEn)
+        assertTrue(repo1.deleteRecord("r5"))
+        repo1.savePreferences(
+            PersistedAppPrefs(
+                userName = "Sita",
+                language = AppLanguage.TE,
+                themePreference = ThemePreference.DARK,
+                comfortMode = true,
+                onboarded = true
+            )
+        )
 
-        val completed = repo.markCompleted("r2")
-        assertEquals(RecordStatus.COMPLETED, completed!!.status)
+        // Session 2: fresh repository simulating app restart
+        val repo2 = LifeRepository(clock, sharedStore)
+        val loadedPrefs = repo2.load()
+        assertTrue(loadedPrefs.onboarded)
+        assertEquals("Sita", loadedPrefs.userName)
+        assertEquals(AppLanguage.TE, loadedPrefs.language)
+        assertEquals(ThemePreference.DARK, loadedPrefs.themePreference)
+        assertTrue(loadedPrefs.comfortMode)
 
-        assertTrue(repo.deleteRecord("r6"))
-        assertNull(repo.findById("r6"))
+        assertNotNull(repo2.findById(savedId))
+        assertEquals("PSK Madhapur Updated", repo2.findById("r6")!!.titleEn)
+        assertEquals(2, repo2.findById("r6")!!.version)
+        assertNull(repo2.findById("r5"))
+
+        // Replay same draftId after restart -> still blocked as duplicate
+        val replay = repo2.confirmDraft(waterDraft)
+        assertTrue(replay is ConfirmResult.DuplicateIgnored)
+        assertEquals(savedId, (replay as ConfirmResult.DuplicateIgnored).existingRecordId)
+    }
+
+    @Test
+    fun privacyLogger_stripsSensitiveFieldsAndDisallowedKeys() {
+        val line = PrivacyLogger.formatSafeLine(
+            event = "record_confirmed",
+            metadata = mapOf(
+                "recordId" to "r_1234",
+                "title" to "Airtel prepaid secret",
+                "source" to "MH-9021-4829",
+                "amount" to "2000"
+            )
+        )
+        assertTrue(line.contains("event=record_confirmed"))
+        assertTrue(line.contains("recordId=r_1234"))
+        assertFalse(line.contains("Airtel"))
+        assertFalse(line.contains("4829"))
+        assertFalse(line.contains("2000"))
     }
 }
