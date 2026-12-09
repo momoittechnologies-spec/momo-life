@@ -95,18 +95,18 @@
   --bg-surface: #100B35;
   --bg-elevated: #1E1754;
   --bg-subtle: #161144;
-  --bg-personal: #1B1550;
-  --bg-family: #2C123B;
-  --bg-ai: #22145A;
-  --bg-due: #2D1B10;
+  --bg-personal: #19144A;
+  --bg-family: #291237;
+  --bg-ai: #1D154D;
+  --bg-due: #2B1A10;
 
   --text-primary: #F7F6FF;
-  --text-secondary: #C6C0EB;
-  --text-muted: #9D96CC;
+  --text-secondary: #D2CDF0;
+  --text-muted: #AEA8D8;
 
   --btn-primary-bg: #C6B4FF;
   --btn-primary-fg: #100B35;
-  --btn-ai-bg: #6A00FF;
+  --btn-ai-bg: #5F25D4;
   --btn-ai-fg: #FFFFFF;
   --btn-sec-bg: #1E1754;
   --btn-sec-fg: #F4F2FF;
@@ -114,7 +114,7 @@
   --btn-danger-fg: #FFFFFF;
 
   --accent-primary: #C6B4FF;
-  --accent-ai: #C29BFF;
+  --accent-ai: #CFB8FF;
   --accent-care: #FF8DC0;
   --accent-due: #FFB357;
 

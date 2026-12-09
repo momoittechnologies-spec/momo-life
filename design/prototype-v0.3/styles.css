@@ -773,6 +773,49 @@ body.chromeless-mode.chromeless-ds .studio-stage {
   grid-template-columns: 1fr;
 }
 
+input::placeholder, textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.row-check-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min, 44px);
+  min-height: var(--touch-min, 44px);
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--accent-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.row-check-btn:hover {
+  background: var(--bg-personal);
+  border-color: var(--accent-primary);
+}
+
+.interpret-hero {
+  background: var(--bg-ai);
+  border: 1.2px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.danger-zone {
+  border: 1px solid var(--status-danger);
+  background: var(--status-danger-bg);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* Search Input Bar */
 .search-bar {
   display: flex;

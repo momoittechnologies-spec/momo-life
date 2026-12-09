@@ -41,9 +41,10 @@ MOMO Life is a **calm, private, intelligent life companion** — simple on the o
 | `bg.personalTint` | `#EEF0FF` | `#1D1754` | Private personal vault indicators |
 | `bg.familyTint` | `#FFF0F6` | `#2B1239` | Family space boundary indicators (P1) |
 | `text.primary` | `#120E36` | `#F7F6FF` | Primary headings & body (`>= 12:1` contrast) |
-| `text.secondary` | `#4E4875` | `#BDB7E3` | Metadata, timestamps, helper labels (`>= 6.5:1`) |
-| `accent.primary` | `#1A0F5C` | `#A78BFF` | Primary interactive controls |
-| `accent.ai` | `#5B00DB` | `#B589FF` | Text-safe AI labels & badges |
+| `text.secondary` | `#48426E` | `#D2CDF0` | Metadata, timestamps, helper labels (`12.25:1` Dark) |
+| `text.muted` | `#615B87` | `#AEA8D8` | Input placeholders & muted captions (`8.38:1` Dark AAA) |
+| `accent.primary` | `#1A0F5C` | `#C6B4FF` | Primary interactive controls |
+| `accent.ai` | `#5400CC` | `#5F25D4` / `#CFB8FF` | Text-safe AI actions & badges (toned saturation) |
 | `accent.care` | `#C71D68` | `#FF7AB2` | Text-safe Family / care accents |
 | `accent.due` | `#964600` | `#FFA940` | Text-safe due/renewal highlights (WCAG AA) |
 | `status.success` | `#0E7C5B` | `#4ADEA8` | Confirmed records, encrypted OK |
