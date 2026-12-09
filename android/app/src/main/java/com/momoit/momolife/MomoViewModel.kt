@@ -24,7 +24,8 @@ class MomoViewModel(
     application: Application,
     private val savedState: SavedStateHandle
 ) : AndroidViewModel(application) {
-    val clock = ReferenceClock()
+    var clock by mutableStateOf(ReferenceClock())
+        private set
     val intelligence = DeterministicMockIntelligenceProvider()
 
     private var vaultDb: MomoVaultDatabase? = null
@@ -72,6 +73,10 @@ class MomoViewModel(
     var memoryCategory by mutableStateOf<RecordKind?>(null)
     var selectedRecordId by mutableStateOf("r6")
     var revealMasked by mutableStateOf(false)
+    var replanTargetId by mutableStateOf<String?>(savedState.get<String>(KEY_REPLAN_TARGET_ID))
+        private set
+    var dismissedTodayIds by mutableStateOf<Set<String>>(emptySet())
+        private set
 
     var isAiThinking by mutableStateOf(false)
         private set
@@ -476,6 +481,26 @@ class MomoViewModel(
         }
     }
 
+    fun openReplanForRecord(recordId: String) {
+        replanTargetId = recordId
+        savedState[KEY_REPLAN_TARGET_ID] = recordId
+    }
+
+    fun dismissReplan() {
+        replanTargetId = null
+        savedState[KEY_REPLAN_TARGET_ID] = null
+    }
+
+    fun confirmReplan(date: LocalDate, time: LocalTime) {
+        val targetId = replanTargetId ?: return
+        dismissReplan()
+        reschedule(targetId, date, time)
+    }
+
+    fun dismissFromToday(recordId: String) {
+        dismissedTodayIds = dismissedTodayIds + recordId
+    }
+
     fun editRecord(id: String, newTitle: String, newNotes: String) {
         val te = language == AppLanguage.TE
         viewModelScope.launch {
@@ -498,6 +523,7 @@ class MomoViewModel(
             val prefs = withContext(Dispatchers.IO) { repository.resetSampleData(keepOnboarded = true) }
             records = repository.allRecords()
             onboarded = prefs.onboarded
+            dismissedTodayIds = emptySet()
             statusNotice = if (language == AppLanguage.TE) "నమూనా డేటా పునరుద్ధరించబడింది." else "Sample records restored."
         }
     }
@@ -527,5 +553,6 @@ class MomoViewModel(
         const val KEY_DRAFT_NOTES = "draft_notes"
         const val KEY_DRAFT_AMBIGUOUS = "draft_ambiguous"
         const val KEY_DRAFT_STALE = "draft_stale"
+        const val KEY_REPLAN_TARGET_ID = "replan_target_id"
     }
 }
