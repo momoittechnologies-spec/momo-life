@@ -1,0 +1,138 @@
+name: MOMO Life CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - "feat/**"
+      - "chore/**"
+  push:
+    branches:
+      - main
+      - "feat/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  poc-and-hygiene:
+    name: POC Tests, JS Syntax & Repo Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify no runtime databases, keystores, or local SDK paths are tracked
+        run: |
+          if git ls-files | grep -E '\.(sqlite3?|db|keystore|jks|pem)$|(^|/)local\.properties$|(^|/)\.env(\.|$)'; then
+            echo "::error::Forbidden runtime database, keystore, or local config file is tracked in Git."
+            exit 1
+          fi
+
+      - name: Scan repository files for common credential patterns
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          patterns = {
+              "AWS Access Key": r"AKIA[0-9A-Z]{16}",
+              "Google API Key": r"AIza[0-9A-Za-z\-_]{35}",
+              "OpenAI/Sk Key": r"\bsk-[A-Za-z0-9]{20,}",
+              "GitHub Token": r"\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}",
+              "Private Key Block": r"-----BEGIN (RSA|EC|OPENSSH|PGP|PRIVATE) KEY",
+          }
+          hits = []
+          for rel in files:
+              if re.search(r"\.(png|jpg|webp|ico|ttf|jar|zip|apk)$", rel, re.I):
+                  continue
+              text = pathlib.Path(rel).read_text(encoding="utf-8", errors="ignore")
+              for label, rx in patterns.items():
+                  if re.search(rx, text):
+                      hits.append(f"{label} in {rel}")
+          if hits:
+              print("Detected potential secret patterns:", hits)
+              sys.exit(1)
+          print(f"Scanned {len(files)} tracked files: zero credential patterns matched.")
+          PY
+
+      - name: Run V0.1 POC backend suite (warnings as errors) & JS check
+        run: |
+          cd experiments/poc-v0.1
+          python3 -W error -m unittest discover -s tests -v
+          node --check app/ui.js
+
+      - name: Verify V0.3 design prototype JavaScript syntax
+        run: |
+          node --check design/prototype-v0.3/app.js
+          node --check design/prototype-v0.3/screens.js
+          node --check design/prototype-v0.3/icons.js
+
+  ui-ux-regression:
+    name: UI/UX Prototype Regression
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run static UI token, font & ReferenceClock checks
+        run: python3 design/prototype-v0.3/tests/ui_regression_check.py --static-only
+
+      - name: Install Playwright & Chromium for UI/UX regression
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install playwright
+          python3 -m playwright install chromium
+
+      - name: Run headless V0.3.1 Chromium layout, Telugu, Dark & tablet checks
+        run: python3 design/prototype-v0.3/tests/ui_regression_check.py
+
+  android-mvp:
+    name: Android Unit Tests, Lint & Debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK & Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x android/gradlew
+
+      - name: Run Android unit tests, Lint, and Debug APK build
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
+
+      - name: Upload Debug APK and QA reports (PR review artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: momo-life-android-mvp-debug
+          retention-days: 7
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/reports/lint-results-debug.html
+            android/app/build/test-results/testDebugUnitTest/
