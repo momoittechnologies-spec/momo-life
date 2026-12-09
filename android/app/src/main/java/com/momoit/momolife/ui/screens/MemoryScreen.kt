@@ -46,8 +46,17 @@ fun MemoryScreen(vm: MomoViewModel) {
         MomoTopBar(
             title = if (te) "మెమరీ" else "Memory",
             trailing = {
-                IconButton(onClick = { vm.navigateTo(AppDestination.CAPTURE) }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add memory", tint = colors.textPrimary)
+                if (vm.memoryQuery.isNotBlank()) {
+                    MomoSecondaryButton(
+                        label = if (te) "తొలగించు" else "Clear",
+                        onClick = { vm.updateMemoryQuery("") },
+                        singleLine = true,
+                        compactPadding = true
+                    )
+                } else {
+                    IconButton(onClick = { vm.navigateTo(AppDestination.CAPTURE) }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Add memory", tint = colors.textPrimary)
+                    }
                 }
             }
         )
@@ -61,7 +70,7 @@ fun MemoryScreen(vm: MomoViewModel) {
         ) {
             OutlinedTextField(
                 value = vm.memoryQuery,
-                onValueChange = { vm.memoryQuery = it },
+                onValueChange = { vm.updateMemoryQuery(it) },
                 placeholder = { Text(if (te) "వెతకండి (బీమా, అప్పు, మాదాపూర్)..." else "Search notes, renewals, loans...") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 singleLine = true,
@@ -162,20 +171,37 @@ fun MemoryScreen(vm: MomoViewModel) {
                 }
             }
 
-            // Honest Vault / SQLCipher evaluation status disclosure
-            Surface(
-                color = colors.bgSubtle,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, colors.borderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(12.dp)
+            if (activeUpcoming.isEmpty() && pastNotes.isEmpty()) {
+                Surface(
+                    color = colors.bgSurface,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, tint = colors.accentPrimary, modifier = Modifier.size(18.dp))
-                    Text(vm.vaultEvaluation.message, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(32.dp))
+                        Text(
+                            text = if (te) "సరిపోలే మెమరీలు లేవు" else "No matching memories",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = if (te) "మరో శోధన పదంతో ప్రయత్నించండి లేదా ఫిల్టర్‌ను క్లియర్ చేయండి." else "Try another keyword or clear your search filter.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary
+                        )
+                        MomoSecondaryButton(
+                            label = if (te) "శోధనను క్లియర్ చేయి" else "Clear search & filters",
+                            onClick = {
+                                vm.updateMemoryQuery("")
+                                vm.memoryCategory = null
+                            }
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))

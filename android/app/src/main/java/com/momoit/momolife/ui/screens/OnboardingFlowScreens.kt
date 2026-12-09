@@ -44,11 +44,18 @@ fun SplashScreen(vm: MomoViewModel) {
     }
     val reducedMotion = animScale == 0f
     var visible by remember { mutableStateOf(reducedMotion) }
+    var splashDelayDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         visible = true
-        delay(if (reducedMotion) 450L else 1250L)
-        vm.completeSplash()
+        delay(if (reducedMotion) 450L else 1150L)
+        splashDelayDone = true
+    }
+
+    LaunchedEffect(splashDelayDone, vm.vaultInitialized) {
+        if (splashDelayDone && vm.vaultInitialized) {
+            vm.completeSplash()
+        }
     }
 
     val alpha by animateFloatAsState(
