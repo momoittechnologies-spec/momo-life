@@ -77,6 +77,31 @@ jobs:
         run: |
           node --check design/prototype-v0.3/app.js
           node --check design/prototype-v0.3/screens.js
+          node --check design/prototype-v0.3/icons.js
+
+  ui-ux-regression:
+    name: UI/UX Prototype Regression
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run static UI token, font & ReferenceClock checks
+        run: python3 design/prototype-v0.3/tests/ui_regression_check.py --static-only
+
+      - name: Install Playwright & Chromium for UI/UX regression
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install playwright
+          python3 -m playwright install chromium
+
+      - name: Run headless V0.3.1 Chromium layout, Telugu, Dark & tablet checks
+        run: python3 design/prototype-v0.3/tests/ui_regression_check.py
 
   android-mvp:
     name: Android Unit Tests, Lint & Debug APK

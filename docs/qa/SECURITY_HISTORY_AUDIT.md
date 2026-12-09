@@ -18,13 +18,14 @@
 
 ---
 
-## 2. Honest Metadata Findings (Low Severity, No Secrets)
+## 2. Honest Metadata Findings & Redaction Status (No Secrets Exposed)
 
-1. **Workstation Global Git Email Note in Merged Baseline Commit (`5be1d19`):**
-   - `docs/ENGINEERING_FEASIBILITY_AND_V02_PLAN.md` documents the initial pre-commit workstation audit, mentioning the founder's prior global Git config email (`manatoursandtravels@gmail.com`) and local Windows path prefix (`C:/Users/Mohan/.gitconfig`).
-   - **Action option for Founder:** Because `momo-life` is now **Public** and `5be1d19` is in `main` history, no secret/password was exposed, but if you prefer even that unrelated workstation email removed from public commit history, schedule a dedicated founder-approved cleanup (`git-filter-repo` + temporary bypass) or redact the current file in a follow-up docs PR.
+1. **Unrelated Workstation Global Git Email (`main` & Historical Commits):**
+   - Earlier documentation (`docs/ENGINEERING_FEASIBILITY_AND_V02_PLAN.md` in `5be1d19`, later relocated to `docs/engineering/V0.2_FEASIBILITY_AND_PLAN.md`) recorded the workstation's unrelated prior global Git author email (`[redacted]`) and local Windows path prefix during the pre-import identity check.
+   - **Current Tree Redaction Complete:** Removed from current `docs/engineering/V0.2_FEASIBILITY_AND_PLAN.md` on both `feat/v0.3-ui-refinement` (`f033a3e`, PR #2) and `feat/android-personal-mvp` (PR #3), verified with zero tracked hits (`git grep` exit 1).
+   - **Git History Disclosure:** Because rewriting published Git history is prohibited without explicit founder approval, that unrelated non-secret workstation email **still remains present in Git commit history** (`5be1d19` on `main`, and pre-redaction commits on `chore/import-poc-v0.1`, `feat/v0.2-design-and-android`, and earlier commits of `feat/v0.3-ui-refinement` / `feat/android-personal-mvp`). If full history removal is desired later, run an approved `git-filter-repo` rewrite under temporary ruleset maintenance.
 2. **Local SDK Directory Path in Docs:**
-   - `docs/engineering/ANDROID_ENV_READINESS.md` mentions `C:\Users\Mohan\AppData\Local\Android\Sdk` from the local environment audit. No credentials exist; `android/local.properties` itself remains strictly gitignored and untracked.
+   - `docs/engineering/ANDROID_ENV_READINESS.md` documents the Android SDK path (`AppData\Local\Android\Sdk`) from the Windows environment check. No credentials exist; `android/local.properties` itself remains strictly gitignored and untracked.
 3. **Gradle Wrapper POSIX Mode (`100644` -> `100755`):**
    - Fixed `android/gradlew` executable permission bit in Git index (`100755`) so Linux CI runners execute `./gradlew` without permission errors.
 
