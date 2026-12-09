@@ -1,7 +1,7 @@
 # QA Test Results & Risk Register
 
 **Last Updated:** 9 December 2026  
-**Branch:** `feat/v0.2-design-and-android`
+**Branch:** `feat/android-personal-mvp` (extends `feat/v0.3-ui-refinement` PR #2)
 
 ---
 
@@ -14,7 +14,9 @@
 | `experiments/poc-v0.1/tests/browser_smoke.py` | Playwright headless browser check | **NOT EXECUTED** | `playwright` not installed in environment; kept isolated/optional. |
 | `design/prototype-v0.2` JS & Python Checks (`node --check`, `py_compile`) | Visual prototype `screens.js`, `app.js`, `serve.py` | **PASSED** | Zero syntax errors. |
 | `design/prototype-v0.3` Browser, Contrast & E2E Audit (`http://127.0.0.1:8781`, `chromeless=1`) | 60 V0.3 captures + 11 V0.3.1 targeted captures (`05`, `06`, `08`, `09`, `16` Light/Dark/TE), local SIL OFL fonts, 12 E2E journeys + 6 ReferenceClock/progressive-disclosure regression tests | **71/71 & 18/18 PASSED** | `0` horizontal overflows, `0` touch targets below min, `0` low-contrast buttons, `0` broken images, `0` console errors; fixed Wednesday 9 Dec 2026 clock derivation, progressive disclosure, full AI source titles, Dark contrast (`#AEA8D8` 8.38:1). |
-| Native Android Physical-Device Tests | TalkBack, IME keyboard insets, Doze, reboot, OEM battery savers, SQLCipher latency | **PENDING HARDWARE** | `adb devices -l` returned no attached physical smartphone; deferred to Stage F. |
+| Native Android MVP Unit Tests (`android\:app:testDebugUnitTest`) | `MomoLifeCoreTest` (`ReferenceClock`, `DeterministicMockIntelligenceProvider`, `LifeRepository` validation/edit/complete/delete guards) | **5/5 PASSED** (0.089s) | Gradle Wrapper `8.14`, AGP `8.9.1`, Kotlin `2.1.21`, JDK `21.0.10`. |
+| Native Android MVP Debug Build & Emulator (`android\:app:assembleDebug` + `Pixel_6` AVD) | 5 core experiences (`Splash & Onboarding`, `Today`, `MOMO AI`, `Capture & Confirm`, `Memory`), Dark mode, Telugu script (`Noto Sans Telugu`), SQLCipher + Keystore probe | **PASSED** (`app-debug.apk`: `42,090,960` bytes; `Pixel_6` cold `2197 ms`, hot `85 ms`, `121,836 KB` PSS, `0` crashes) | Verified `momo_eval_synthetic.sqlite3` (`8192` bytes, `0600`) created on emulator via `sqlcipher-android:4.6.1` + `AndroidKeyStore`. 14 screenshots saved and inspected in `docs/qa/android-mvp-screenshots/`. |
+| Native Android Physical-Device Tests | TalkBack, hardware IME keyboard insets, Android Doze, reboot, OEM battery savers, physical-device SQLCipher latency | **PENDING HARDWARE** | `adb devices -l` showed no attached physical smartphone; requires founder/QA phone before commercial pilot. |
 
 ---
 
