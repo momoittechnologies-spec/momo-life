@@ -29,3 +29,14 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+# Android / Gradle local config & signing secrets
+local.properties
+.gradle/
+*.jks
+*.keystore
+captures/
+# Generated ZIP & duplicate standalone review bundles (sources already tracked)
+design/review-v0.2/MOMO_Life_UI_UX_Review_v0.2.zip
+design/review-v0.2/prototype/
+design/review-v0.3/MOMO_Life_UI_UX_Review_v0.3.zip
+design/review-v0.3/prototype/

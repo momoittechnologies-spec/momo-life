@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MOMO Life V0.3 — Refined Consumer UX &amp; 20-Screen Prototype</title>
+  <link rel="icon" type="image/png" href="../../assets/brand/v2.0/05_Web/favicon_32.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="studio-topbar">
+      <div class="studio-brand">
+        <img src="../../assets/brand/v2.0/03_Symbol/Symbol_Color_128.png" alt="MOMO Life" class="studio-symbol">
+        <div>
+          <div class="studio-title">MOMO Life <span class="badge-v3">UX Refinement V0.3</span></div>
+          <div class="studio-subtitle">One Life. Live It Better. · Bundled SIL OFL Fonts · Interactive Consumer Prototype</div>
+        </div>
+      </div>
+
+      <nav class="studio-modes" aria-label="Studio modes">
+        <button class="mode-btn active" data-mode="interactive">Interactive Device</button>
+        <button class="mode-btn" data-mode="compare">Light vs Dark</button>
+        <button class="mode-btn" data-mode="gallery">20-Screen Overview</button>
+        <button class="mode-btn" data-mode="design-system">Design System</button>
+      </nav>
+
+      <div class="studio-controls">
+        <button class="mode-btn" id="replaySplashBtn">Replay Splash</button>
+        <div class="seg-group" aria-label="Onboarding state">
+          <button class="seg-btn active" data-onboarded="false">New User</button>
+          <button class="seg-btn" data-onboarded="true">Returning</button>
+        </div>
+        <div class="seg-group" aria-label="Language">
+          <button class="seg-btn active" data-lang="en">English</button>
+          <button class="seg-btn" data-lang="te">తెలుగు</button>
+        </div>
+        <div class="seg-group" aria-label="Appearance">
+          <button class="seg-btn" data-theme="system">System</button>
+          <button class="seg-btn active" data-theme="light">Light</button>
+          <button class="seg-btn" data-theme="dark">Dark</button>
+        </div>
+        <div class="seg-group" aria-label="Form factor">
+          <button class="seg-btn active" data-device="phone">Phone</button>
+          <button class="seg-btn" data-device="comfort">Comfort Mode</button>
+          <button class="seg-btn" data-device="foldable">Foldable</button>
+          <button class="seg-btn" data-device="tablet">Tablet</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="studio-body">
+      <aside class="screen-rail" aria-label="20 High-Fidelity Screens">
+        <div class="rail-header">
+          <span>V0.3 Screen Architecture</span>
+          <small id="railProgress">05 / 20</small>
+        </div>
+        <div id="screenList" class="screen-list"></div>
+      </aside>
+
+      <main class="studio-stage" id="studioStage"></main>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="screens.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+/* MOMO Life Brand V2.0 Tokens + Semantic Light/Dark System */
+:root {
+  /* Canonical Brand Tokens (from assets/brand/v2.0/07_Brand_Tokens/colors.css) */
+  --momo-primary-indigo: #1A0F5C;
+  --momo-intelligence-violet: #6A00FF;
+  --momo-humanity-pink: #FF3D8F;
+  --momo-energy-orange: #FF8A00;
+  --momo-dark-surface: #100B35;
+  --momo-white: #FFFFFF;
+  --momo-black: #121212;
+
+  /* Brand signature accent gradient (reserved strictly for emblem, voice orb & primary focal highlights) */
+  --momo-brand-gradient: linear-gradient(135deg, #6A00FF 0%, #FF3D8F 52%, #FF8A00 100%);
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Studio Shell Chrome */
+  --studio-bg: #0D0A24;
+  --studio-panel: #151038;
+  --studio-border: rgba(183, 169, 255, 0.16);
+  --studio-text: #F5F3FF;
+  --studio-muted: #A9A2D4;
+
+  /* Motion */
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Light Device Theme */
+.theme-light {
+  --bg-canvas: #F8F7FC;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F2EFFA;
+  --bg-personal: #EEF0FF;
+  --bg-family: #FFF1F7;
+  --bg-ai: #F5F0FF;
+  --bg-due: #FFF5E8;
+  --text-primary: #120E36;
+  --text-secondary: #4E4875;
+  --text-muted: #6B6591;
+  --accent-primary: #1A0F5C;
+  --accent-on-primary: #FFFFFF;
+  --accent-ai: #5B00DB;
+  --accent-care: #C71D68;
+  --accent-due: #964600;
+  --status-success: #0E7C5B;
+  --status-success-bg: #E7F7F1;
+  --status-warning: #9C5700;
+  --status-warning-bg: #FFF4E2;
+  --status-danger: #C01E3E;
+  --status-danger-bg: #FFEBEF;
+  --border-subtle: #E3DFF2;
+  --shadow-soft: 0 8px 24px rgba(26, 15, 92, 0.06);
+  color-scheme: light;
+}
+
+/* Dark Device Theme */
+.theme-dark {
+  --bg-canvas: #0B0724;
+  --bg-surface: #100B35;
+  --bg-elevated: #19124B;
+  --bg-personal: #1D1754;
+  --bg-family: #2B1239;
+  --bg-ai: #221459;
+  --bg-due: #2C1B12;
+  --text-primary: #F7F6FF;
+  --text-secondary: #C5C0EA;
+  --text-muted: #9891C7;
+  --accent-primary: #A78BFF;
+  --accent-on-primary: #100B35;
+  --accent-ai: #B589FF;
+  --accent-care: #FF7AB2;
+  --accent-due: #FFA940;
+  --status-success: #4ADEA8;
+  --status-success-bg: rgba(74, 222, 168, 0.14);
+  --status-warning: #FFC15E;
+  --status-warning-bg: rgba(255, 193, 94, 0.14);
+  --status-danger: #FF758F;
+  --status-danger-bg: rgba(255, 117, 143, 0.14);
+  --border-subtle: #2A2262;
+  --shadow-soft: 0 12px 30px rgba(0, 0, 0, 0.42);
+  color-scheme: dark;
+}
+
+/* Elderly Comfort Scale */
+.elderly-scale {
+  --text-scale: 1.24;
+  --touch-min: 54px;
+}
+
+.normal-scale {
+  --text-scale: 1;
+  --touch-min: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

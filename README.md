@@ -62,7 +62,14 @@ Then open `http://127.0.0.1:8765/` locally (loopback-only; do not expose publicl
 - [Security and privacy](docs/SECURITY.md)
 - [Roadmap and QA (V1.1)](docs/ROADMAP.md)
 - [Business model and partnerships](docs/BUSINESS_MODEL.md)
-- [Engineering feasibility report & V0.2 implementation plan](docs/ENGINEERING_FEASIBILITY_AND_V02_PLAN.md)
+- [Brand Identity V2.0 Audit](docs/brand/BRAND_IDENTITY_V2.md)
+- [MOMO Life Design System V1](docs/design-system/MOMO_LIFE_DESIGN_SYSTEM_V1.md)
+- [20-Screen Specifications (V0.2)](docs/design-system/SCREEN_SPECIFICATIONS_V0.2.md)
+- [Accessibility & Multilingual Spec](docs/design-system/ACCESSIBILITY_SPEC.md)
+- [Architecture Decision Records](docs/adr/README.md)
+- [Android Environment Readiness](docs/engineering/ANDROID_ENV_READINESS.md)
+- [Engineering Feasibility Report & V0.2 Plan](docs/engineering/V0.2_FEASIBILITY_AND_PLAN.md)
+- [QA Test Results & Risk Register](docs/qa/QA_TEST_RESULTS_AND_RISK_REGISTER.md)
 - [POC v0.1 architecture & API contract](experiments/poc-v0.1/docs/architecture-and-api.md)
 
 ## Working principles
