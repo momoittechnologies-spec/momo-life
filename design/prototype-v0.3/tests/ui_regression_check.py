@@ -41,8 +41,8 @@ def check_static_assets() -> None:
         raise AssertionError(f"Missing expected Brand V2.0 / V0.3.1 contrast tokens in tokens.css: {missing_tokens}")
 
     app_js = (ROOT / "app.js").read_text(encoding="utf-8")
-    if "ReferenceClock" not in app_js or "2026-12-09" not in app_js:
-        raise AssertionError("app.js must define the injectable ReferenceClock baseline (2026-12-09).")
+    if "referenceNowIso" not in app_js or "2026-12-09" not in app_js:
+        raise AssertionError("app.js must define the injectable referenceNowIso baseline (2026-12-09).")
 
     screens_js = (ROOT / "screens.js").read_text(encoding="utf-8")
     if "Tell me anything..." not in screens_js or "Find a better time" not in screens_js:
