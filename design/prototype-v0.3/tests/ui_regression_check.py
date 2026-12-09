@@ -68,7 +68,7 @@ def check_browser_regression() -> None:
     env = os.environ.copy()
     env["PORT"] = str(port)
     srv = subprocess.Popen(
-        [sys.executable, "-c", f"import http.server, functools; http.server.test(HandlerClass=functools.partial(http.server.SimpleHTTPRequestHandler, directory=r'{ROOT}'), bind='127.0.0.1', port={port})"],
+        [sys.executable, str(ROOT / "serve.py"), "--port", str(port)],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -82,7 +82,7 @@ def check_browser_regression() -> None:
         else:
             raise RuntimeError("Timed out starting temporary V0.3 static server.")
 
-        base = f"http://127.0.0.1:{port}/index.html?now=2026-12-09T15:30:00%2B05:30&chromeless=1"
+        base = f"http://127.0.0.1:{port}/design/prototype-v0.3/index.html?now=2026-12-09T15:30:00%2B05:30&chromeless=1"
         console_errors: list[str] = []
         overflows: list[str] = []
 
