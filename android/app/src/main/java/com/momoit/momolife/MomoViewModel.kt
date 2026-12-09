@@ -2,6 +2,7 @@ package com.momoit.momolife
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -9,8 +10,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.momoit.momolife.core.*
 import com.momoit.momolife.data.*
+import com.momoit.momolife.intelligence.BenchmarkReport
 import com.momoit.momolife.intelligence.DeterministicMockIntelligenceProvider
+import com.momoit.momolife.intelligence.IntelligenceBenchmark
 import com.momoit.momolife.intelligence.IntelligenceTelemetry
+import com.momoit.momolife.notifications.AndroidReminderBridge
+import com.momoit.momolife.notifications.ReminderBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -26,11 +31,15 @@ class MomoViewModel(
 ) : AndroidViewModel(application) {
     var clock by mutableStateOf(ReferenceClock())
         private set
-    val intelligence = DeterministicMockIntelligenceProvider()
+    val intelligence = DeterministicMockIntelligenceProvider(clock)
 
     private var vaultDb: MomoVaultDatabase? = null
     var repository = LifeRepository(clock)
         private set
+
+    private val reminderBridge: ReminderBridge = AndroidReminderBridge(application)
+    private val syncTransport = FakeSyncTransport()
+    private val syncEngine = OfflineSyncEngine(syncTransport)
 
     var vaultInitialized by mutableStateOf(false)
         private set
@@ -44,6 +53,19 @@ class MomoViewModel(
             diagnosticDetail = "Initializing Room + SQLCipher"
         )
     )
+        private set
+
+    var deviceReport by mutableStateOf(DeviceCapabilityAssessor.assess(application))
+        private set
+    var isOfflineMode by mutableStateOf(false)
+        private set
+    var pendingSyncCount by mutableIntStateOf(0)
+        private set
+    var lastSyncSummary by mutableStateOf<String?>(null)
+        private set
+    var aiSafetyNotice by mutableStateOf<String?>(null)
+        private set
+    var benchmarkReport by mutableStateOf<BenchmarkReport?>(null)
         private set
 
     var destination by mutableStateOf(AppDestination.SPLASH)
@@ -158,15 +180,16 @@ class MomoViewModel(
                             val store = RoomSqlCipherVaultStore(db) { LifeRepository.sampleRecords() }
                             val repo = LifeRepository(clock, store)
                             val prefs = repo.load()
+                            val pendingCount = repo.pendingOutboxOps().size
                             Triple(
-                                repo,
+                                repo to pendingCount,
                                 prefs,
                                 VaultHealthStatus(
                                     encryptedActive = true,
                                     keystoreBacked = true,
                                     consumerSummaryEn = "Protected on this device with local encryption",
                                     consumerSummaryTe = "స్థానిక ఎన్‌క్రిప్షన్‌తో మీ పరికరంలో సురక్షితంగా ఉంది",
-                                    diagnosticDetail = "Room + SQLCipher 4.6.1 (${MomoVaultDatabase.DB_NAME}) + AndroidKeyStore AES-GCM"
+                                    diagnosticDetail = "Room v2 + SQLCipher 4.6.1 (${MomoVaultDatabase.DB_NAME}) + AndroidKeyStore AES-GCM"
                                 )
                             )
                         } catch (t: Throwable) {
@@ -214,9 +237,12 @@ class MomoViewModel(
                 }
             }
 
-            outcome.first?.let { repo ->
+            outcome.first?.let { (repo, pendingCount) ->
                 repository = repo
                 records = repo.allRecords()
+                pendingSyncCount = pendingCount
+                syncTransport.seedIfAbsent(records)
+                reminderBridge.rescheduleAll(records, clock)
             }
             outcome.second?.let { p ->
                 userName = p.userName
@@ -248,6 +274,81 @@ class MomoViewModel(
             }
             vaultInitialized = false
             openVaultAsync()
+        }
+    }
+
+    fun refreshDeviceCapabilities() {
+        deviceReport = DeviceCapabilityAssessor.assess(getApplication())
+    }
+
+    fun toggleOfflineMode() {
+        isOfflineMode = !isOfflineMode
+        syncTransport.offlineMode = isOfflineMode
+        lastSyncSummary = if (isOfflineMode) {
+            if (language == AppLanguage.TE) {
+                "ఆఫ్‌లైన్ మోడ్ ప్రారంభమైంది — మార్పులు స్థానిక క్యూలో సేవ్ అవుతాయి."
+            } else {
+                "Offline mode active — mutations queue locally."
+            }
+        } else {
+            if (language == AppLanguage.TE) {
+                "ఆన్‌లైన్ సింక్ సిద్ధంగా ఉంది."
+            } else {
+                "Online sync simulation ready."
+            }
+        }
+    }
+
+    fun syncNowSimulated() {
+        viewModelScope.launch {
+            val summary = withContext(Dispatchers.IO) {
+                repository.syncPending(syncEngine, isOfflineMode)
+            }
+            pendingSyncCount = withContext(Dispatchers.IO) { repository.pendingOutboxOps().size }
+            lastSyncSummary = if (language == AppLanguage.TE) summary.summaryTe else summary.summaryEn
+        }
+    }
+
+    fun exportVaultJson(): String = repository.exportPortableJsonSync(pendingSyncCount)
+
+    fun purgeRecordPermanently(id: String) {
+        viewModelScope.launch {
+            reminderBridge.cancelForRecord(id)
+            val purged = withContext(Dispatchers.IO) { repository.purgeRecordPermanently(id) }
+            records = repository.allRecords()
+            dismissedTodayIds = dismissedTodayIds - id
+            if (replanTargetId == id) dismissReplan()
+            pendingSyncCount = withContext(Dispatchers.IO) { repository.pendingOutboxOps().size }
+            if (purged) {
+                statusNotice = if (language == AppLanguage.TE) {
+                    "రికార్డు మరియు దాని చరిత్ర శాశ్వతంగా తొలగించబడ్డాయి."
+                } else {
+                    "Record permanently purged from encrypted vault."
+                }
+            }
+        }
+    }
+
+    fun clearAiSafetyNotice() {
+        aiSafetyNotice = null
+    }
+
+    fun runIntelligenceBenchmark() {
+        viewModelScope.launch {
+            val report = withContext(Dispatchers.Default) {
+                IntelligenceBenchmark.run(intelligence, clock)
+            }
+            benchmarkReport = report
+        }
+    }
+
+    private suspend fun refreshPendingSyncCount() {
+        pendingSyncCount = withContext(Dispatchers.IO) { repository.pendingOutboxOps().size }
+    }
+
+    private fun updateSafetyNoticeFromDraft(draft: DraftProposal) {
+        aiSafetyNotice = draft.safetyBlockedReasonEn?.let { enReason ->
+            if (language == AppLanguage.TE) draft.safetyBlockedReasonTe ?: enReason else enReason
         }
     }
 
@@ -328,10 +429,11 @@ class MomoViewModel(
     fun openQuickCaptureToDraft() {
         val text = quickCaptureText.trim()
         if (text.isNotEmpty()) {
-            val (draft, tel) = intelligence.interpret(text)
+            val (draft, tel) = intelligence.interpret(text, clock)
             currentDraft = draft
             saveDraftState(draft)
             lastTelemetry = tel
+            updateSafetyNoticeFromDraft(draft)
             updateQuickCapture("")
         }
         statusNotice = null
@@ -348,10 +450,11 @@ class MomoViewModel(
     fun reparseDraft(sourceOverride: String? = null) {
         val text = (sourceOverride ?: currentDraft.source).trim()
         if (text.isBlank()) return
-        val (draft, tel) = intelligence.interpret(text)
+        val (draft, tel) = intelligence.interpret(text, clock)
         currentDraft = draft
         saveDraftState(draft)
         lastTelemetry = tel
+        updateSafetyNoticeFromDraft(draft)
         statusNotice = null
     }
 
@@ -365,7 +468,8 @@ class MomoViewModel(
     ) {
         val effectiveDate = if (kind == RecordKind.MEMORY) null else dueDate
         val effectiveTime = if (kind == RecordKind.MEMORY) null else dueTime
-        val ambiguous = (kind == RecordKind.TASK || kind == RecordKind.RENEWAL) && effectiveDate == null
+        val ambiguous = currentDraft.safetyBlockedReasonEn != null ||
+            ((kind == RecordKind.TASK || kind == RecordKind.RENEWAL) && (effectiveDate == null || effectiveTime == null))
         val updated = currentDraft.copy(
             kind = kind,
             title = title,
@@ -388,6 +492,8 @@ class MomoViewModel(
             when (res) {
                 is ConfirmResult.Saved -> {
                     records = repository.allRecords()
+                    reminderBridge.scheduleForRecord(res.record, clock)
+                    refreshPendingSyncCount()
                     statusNotice = if (language == AppLanguage.TE) "నిర్ధారించబడింది మరియు సేవ్ చేయబడింది." else "Confirmed and saved."
                 }
                 is ConfirmResult.DuplicateIgnored -> {
@@ -416,7 +522,18 @@ class MomoViewModel(
         viewModelScope.launch {
             delay(180L)
             val low = text.lowercase()
-            val reply = if (low.contains("due") || low.contains("today") || text.contains("ఈ రోజు")) {
+            val (proposal, tel) = intelligence.interpret(text, clock)
+            val reply = if (proposal.safetyBlockedReasonEn != null) {
+                lastTelemetry = tel
+                updateSafetyNoticeFromDraft(proposal)
+                AiMessage(
+                    id = "a_${UUID.randomUUID().toString().take(6)}",
+                    isUser = false,
+                    textEn = proposal.safetyBlockedReasonEn,
+                    textTe = proposal.safetyBlockedReasonTe ?: proposal.safetyBlockedReasonEn,
+                    proposal = null
+                )
+            } else if (low.contains("due") || low.contains("today") || text.contains("ఈ రోజు")) {
                 val todayItems = records.filter {
                     val b = clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind)
                     b == RecordBucket.OVERDUE || b == RecordBucket.TODAY
@@ -431,7 +548,6 @@ class MomoViewModel(
                     sourceRecordIds = todayItems.take(2).map { it.id }
                 )
             } else {
-                val (proposal, tel) = intelligence.interpret(text)
                 lastTelemetry = tel
                 AiMessage(
                     id = "a_${UUID.randomUUID().toString().take(6)}",
@@ -460,23 +576,29 @@ class MomoViewModel(
     fun markCompleted(id: String) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repository.markCompleted(id) }
+            reminderBridge.cancelForRecord(id)
             records = repository.allRecords()
+            refreshPendingSyncCount()
             statusNotice = if (language == AppLanguage.TE) "పూర్తయినట్లు గుర్తించబడింది." else "Marked as done."
         }
     }
 
     fun snoozeOneHour(id: String) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repository.snoozeOneHour(id) }
+            val updated = withContext(Dispatchers.IO) { repository.snoozeOneHour(id) }
+            updated?.let { reminderBridge.scheduleForRecord(it, clock) }
             records = repository.allRecords()
+            refreshPendingSyncCount()
             statusNotice = if (language == AppLanguage.TE) "+1 గంట వాయిదా వేయబడింది." else "Snoozed for 1 hour."
         }
     }
 
     fun reschedule(id: String, date: LocalDate, time: LocalTime) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repository.reschedule(id, date, time) }
+            val updated = withContext(Dispatchers.IO) { repository.reschedule(id, date, time) }
+            updated?.let { reminderBridge.scheduleForRecord(it, clock) }
             records = repository.allRecords()
+            refreshPendingSyncCount()
             statusNotice = if (language == AppLanguage.TE) "కొత్త సమయం సేవ్ చేయబడింది." else "Rescheduled cleanly."
         }
     }
@@ -506,6 +628,7 @@ class MomoViewModel(
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repository.editRecord(id, newTitle, newNotes, te) }
             records = repository.allRecords()
+            refreshPendingSyncCount()
             statusNotice = if (te) "మార్పులు సేవ్ చేయబడ్డాయి." else "Record updated."
         }
     }
@@ -513,7 +636,9 @@ class MomoViewModel(
     fun deleteRecord(id: String) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repository.deleteRecord(id) }
+            reminderBridge.cancelForRecord(id)
             records = repository.allRecords()
+            refreshPendingSyncCount()
             statusNotice = if (language == AppLanguage.TE) "రికార్డు తొలగించబడింది." else "Sample record deleted."
         }
     }
@@ -524,6 +649,9 @@ class MomoViewModel(
             records = repository.allRecords()
             onboarded = prefs.onboarded
             dismissedTodayIds = emptySet()
+            syncTransport.seedIfAbsent(records)
+            reminderBridge.rescheduleAll(records, clock)
+            refreshPendingSyncCount()
             statusNotice = if (language == AppLanguage.TE) "నమూనా డేటా పునరుద్ధరించబడింది." else "Sample records restored."
         }
     }

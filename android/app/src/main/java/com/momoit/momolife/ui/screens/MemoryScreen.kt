@@ -14,16 +14,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.momoit.momolife.MomoViewModel
 import com.momoit.momolife.core.*
 import com.momoit.momolife.ui.components.*
 import com.momoit.momolife.ui.theme.LocalMomoColors
+import com.momoit.momolife.ui.theme.LocalTouchMin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MemoryScreen(vm: MomoViewModel) {
     val colors = LocalMomoColors.current
+    val touchMin = LocalTouchMin.current
     val te = vm.language == AppLanguage.TE
     val q = vm.memoryQuery.trim().lowercase()
 
@@ -31,12 +34,14 @@ fun MemoryScreen(vm: MomoViewModel) {
         (vm.memoryCategory == null || rec.kind == vm.memoryCategory) &&
             (q.isEmpty() || rec.titleEn.lowercase().contains(q) || rec.titleTe.lowercase().contains(q) || rec.notesEn.lowercase().contains(q))
     }
-    val activeUpcoming = filtered.filter { vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) != RecordBucket.HISTORICAL }
-    val pastNotes = filtered.filter { vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) == RecordBucket.HISTORICAL }
+    val activeCurrent = filtered.filter { vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) != RecordBucket.HISTORICAL }
+    val completedHistorical = filtered.filter { vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) == RecordBucket.HISTORICAL }
 
     var detailRecordId by remember { mutableStateOf<String?>(null) }
     var editingRecord by remember { mutableStateOf<LifeRecord?>(null) }
     var deletingRecord by remember { mutableStateOf<LifeRecord?>(null) }
+    var purgingRecord by remember { mutableStateOf<LifeRecord?>(null) }
+    var exportedJson by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -54,8 +59,11 @@ fun MemoryScreen(vm: MomoViewModel) {
                         compactPadding = true
                     )
                 } else {
-                    IconButton(onClick = { vm.navigateTo(AppDestination.CAPTURE) }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Add memory", tint = colors.textPrimary)
+                    IconButton(
+                        onClick = { vm.navigateTo(AppDestination.CAPTURE) },
+                        modifier = Modifier.sizeIn(minWidth = touchMin, minHeight = touchMin)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = if (te) "కొత్తది జోడించు" else "Add memory", tint = colors.textPrimary)
                     }
                 }
             }
@@ -68,6 +76,12 @@ fun MemoryScreen(vm: MomoViewModel) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) {
+            vm.statusNotice?.let { notice ->
+                Surface(color = colors.statusSuccessBg, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(notice, style = MaterialTheme.typography.bodyMedium, color = colors.statusSuccess, modifier = Modifier.padding(12.dp))
+                }
+            }
+
             OutlinedTextField(
                 value = vm.memoryQuery,
                 onValueChange = { vm.updateMemoryQuery(it) },
@@ -75,7 +89,9 @@ fun MemoryScreen(vm: MomoViewModel) {
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("memorySearchField")
             )
 
             Row(
@@ -91,22 +107,27 @@ fun MemoryScreen(vm: MomoViewModel) {
                 )
                 cats.forEach { (kind, label) ->
                     if (vm.memoryCategory == kind) {
-                        MomoPrimaryButton(label, onClick = { vm.memoryCategory = kind })
+                        MomoPrimaryButton(label, onClick = { vm.memoryCategory = kind }, singleLine = true, compactPadding = true)
                     } else {
-                        MomoSecondaryButton(label, onClick = { vm.memoryCategory = kind })
+                        MomoSecondaryButton(label, onClick = { vm.memoryCategory = kind }, singleLine = true, compactPadding = true)
                     }
                 }
             }
 
-            if (activeUpcoming.isNotEmpty()) {
-                Text(if (te) "ప్రస్తుత & రాబోయేవి" else "ACTIVE & UPCOMING", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+            if (activeCurrent.isNotEmpty()) {
+                Text(
+                    text = if (te) "ప్రస్తుత & క్రియాశీల అంశాలు" else "ACTIVE & CURRENT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted
+                )
                 Surface(
                     color = colors.bgSurface,
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, colors.borderSubtle)
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        activeUpcoming.forEachIndexed { idx, rec ->
+                        activeCurrent.forEachIndexed { idx, rec ->
                             val b = vm.clock.classifyBucket(rec.dueDate, rec.dueTime, rec.status, rec.kind)
                             val dueDisp = vm.clock.formatNaturalDue(rec.dueDate, rec.dueTime, te, rec.snoozedLabel)
                             Row(
@@ -114,6 +135,7 @@ fun MemoryScreen(vm: MomoViewModel) {
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = touchMin)
                                     .clickable { detailRecordId = rec.id; vm.revealMasked = false }
                                     .padding(vertical = 12.dp)
                             ) {
@@ -126,29 +148,40 @@ fun MemoryScreen(vm: MomoViewModel) {
                                     Text(if (te) rec.titleTe else rec.titleEn, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                                     val amt = rec.amountPaise?.let { " · ${formatInr(it)}" } ?: ""
                                     Text("$dueDisp$amt", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                                    Text(
+                                        text = if (te) "నిర్ధారణ: ${rec.confirmedAt}" else "Confirmed ${rec.confirmedAt}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textMuted
+                                    )
                                 }
                                 if (b == RecordBucket.OVERDUE) MomoTagPill(if (te) "గడువు దాటింది" else "Overdue", colors.accentDue, colors.bgDue)
                             }
-                            if (idx < activeUpcoming.lastIndex) HorizontalDivider(color = colors.borderSubtle)
+                            if (idx < activeCurrent.lastIndex) HorizontalDivider(color = colors.borderSubtle)
                         }
                     }
                 }
             }
 
-            if (pastNotes.isNotEmpty()) {
-                Text(if (te) "సేవ్ చేసిన నోట్స్ & పాతవి" else "SAVED NOTES & PAST", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+            if (completedHistorical.isNotEmpty()) {
+                Text(
+                    text = if (te) "పూర్తయినవి & గత అంశాలు" else "COMPLETED & HISTORICAL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted
+                )
                 Surface(
                     color = colors.bgSurface,
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, colors.borderSubtle)
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        pastNotes.forEachIndexed { idx, rec ->
+                        completedHistorical.forEachIndexed { idx, rec ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = touchMin)
                                     .clickable { detailRecordId = rec.id; vm.revealMasked = false }
                                     .padding(vertical = 12.dp)
                             ) {
@@ -159,19 +192,20 @@ fun MemoryScreen(vm: MomoViewModel) {
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(if (te) rec.titleTe else rec.titleEn, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                                    Text(rec.confirmedAt, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                                    val previewTxt = rec.maskedPreview?.let { " · $it" } ?: ""
+                                    Text("${rec.confirmedAt}$previewTxt", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                                 }
                                 if (rec.status == RecordStatus.COMPLETED) {
                                     MomoTagPill(if (te) "పూర్తయింది" else "Done", colors.statusSuccess, colors.statusSuccessBg)
                                 }
                             }
-                            if (idx < pastNotes.lastIndex) HorizontalDivider(color = colors.borderSubtle)
+                            if (idx < completedHistorical.lastIndex) HorizontalDivider(color = colors.borderSubtle)
                         }
                     }
                 }
             }
 
-            if (activeUpcoming.isEmpty() && pastNotes.isEmpty()) {
+            if (activeCurrent.isEmpty() && completedHistorical.isEmpty()) {
                 Surface(
                     color = colors.bgSurface,
                     shape = RoundedCornerShape(18.dp),
@@ -204,6 +238,40 @@ fun MemoryScreen(vm: MomoViewModel) {
                     }
                 }
             }
+
+            // Portable Local JSON Export card
+            Surface(
+                color = colors.bgSubtle,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, colors.borderSubtle),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(14.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (te) "డేటా పోర్టబిలిటీ" else "Your Data, Portable",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = if (te) "స్థానిక JSON ప్రివ్యూ చూడండి" else "Inspect local JSON export anytime",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                    MomoSecondaryButton(
+                        label = if (te) "JSON ఎగుమతి" else "Export Portable JSON",
+                        onClick = { exportedJson = vm.exportVaultJson() },
+                        singleLine = true,
+                        compactPadding = true,
+                        modifier = Modifier.testTag("memoryExportJsonBtn")
+                    )
+                }
+            }
             Spacer(Modifier.height(10.dp))
         }
     }
@@ -211,8 +279,19 @@ fun MemoryScreen(vm: MomoViewModel) {
     detailRecordId?.let { rid ->
         val rec = vm.repository.findById(rid)
         if (rec != null) {
-            ModalBottomSheet(onDismissRequest = { detailRecordId = null }, containerColor = colors.bgSurface) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+            val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { detailRecordId = null },
+                sheetState = detailSheetState,
+                containerColor = colors.bgSurface,
+                contentWindowInsets = { WindowInsets.navigationBars }
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MomoTagPill(if (te) "వ్యక్తిగతం మాత్రమే" else "Private · Only You", colors.accentPrimary, colors.bgPersonal)
                         MomoTagPill("v${rec.version}", colors.textSecondary, colors.bgSubtle)
@@ -220,12 +299,12 @@ fun MemoryScreen(vm: MomoViewModel) {
                     Text(if (te) rec.titleTe else rec.titleEn, style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                     if (rec.maskedPreview != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Column {
-                                Text("SENSITIVE REFERENCE", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(if (te) "సున్నితమైన సూచన" else "SENSITIVE REFERENCE", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
                                 Text(if (vm.revealMasked) (rec.unmaskedValue ?: "") else rec.maskedPreview, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                             }
                             MomoSecondaryButton(
-                                label = if (vm.revealMasked) "Hide" else "Reveal",
+                                label = if (vm.revealMasked) (if (te) "దాచు" else "Hide") else (if (te) "చూపించు" else "Reveal"),
                                 onClick = { vm.revealMasked = !vm.revealMasked }
                             )
                         }
@@ -236,12 +315,44 @@ fun MemoryScreen(vm: MomoViewModel) {
                     } else {
                         rec.source
                     }
-                    Text("Source: “$displaySource” · ${rec.confirmedAt}", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        MomoSecondaryButton(if (te) "సవరించు" else "Edit", onClick = { editingRecord = rec }, modifier = Modifier.weight(1f))
-                        MomoDangerButton(if (te) "తొలగించు" else "Delete", onClick = { deletingRecord = rec })
+                    Surface(
+                        color = colors.bgSubtle,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = if (te) "మూలం: “$displaySource”" else "Source: “$displaySource”",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                            Text(
+                                text = if (te) "నిర్ధారణ సమయం: ${rec.confirmedAt}" else "Confirmed: ${rec.confirmedAt}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textMuted
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        MomoSecondaryButton(
+                            label = if (te) "సవరించు" else "Edit",
+                            onClick = { editingRecord = rec },
+                            modifier = Modifier.weight(1f)
+                        )
+                        MomoSecondaryButton(
+                            label = if (te) "తొలగించు" else "Delete",
+                            onClick = { deletingRecord = rec },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    MomoDangerButton(
+                        label = if (te) "శాశ్వతంగా చెరిపివేయి" else "Permanently Erase",
+                        onClick = { purgingRecord = rec },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("memoryPurgeBtn")
+                    )
+                    Spacer(Modifier.height(28.dp))
                 }
             }
         }
@@ -252,11 +363,12 @@ fun MemoryScreen(vm: MomoViewModel) {
         var editNotes by remember(rec.id) { mutableStateOf(if (te) rec.notesTe else rec.notesEn) }
         AlertDialog(
             onDismissRequest = { editingRecord = null },
+            containerColor = colors.bgSurface,
             title = { Text(if (te) "సవరించు" else "Edit Record") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Title") })
-                    OutlinedTextField(value = editNotes, onValueChange = { editNotes = it }, label = { Text("Notes") })
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text(if (te) "శీర్షిక" else "Title") })
+                    OutlinedTextField(value = editNotes, onValueChange = { editNotes = it }, label = { Text(if (te) "నోట్స్" else "Notes") })
                 }
             },
             confirmButton = {
@@ -274,7 +386,8 @@ fun MemoryScreen(vm: MomoViewModel) {
     deletingRecord?.let { rec ->
         AlertDialog(
             onDismissRequest = { deletingRecord = null },
-            title = { Text(if (te) "రికార్డు తొలగించాలా?" else "Delete Sample Record?") },
+            containerColor = colors.bgSurface,
+            title = { Text(if (te) "రికార్డు తొలగించాలా?" else "Delete Record?") },
             text = { Text(if (te) rec.titleTe else rec.titleEn) },
             confirmButton = {
                 MomoDangerButton(if (te) "తొలగించు" else "Delete", onClick = {
@@ -286,6 +399,45 @@ fun MemoryScreen(vm: MomoViewModel) {
             dismissButton = {
                 MomoSecondaryButton(if (te) "రద్దు" else "Cancel", onClick = { deletingRecord = null })
             }
+        )
+    }
+
+    purgingRecord?.let { rec ->
+        AlertDialog(
+            onDismissRequest = { purgingRecord = null },
+            containerColor = colors.bgSurface,
+            title = { Text(if (te) "శాశ్వతంగా చెరిపివేయాలా?" else "Permanently Erase Record?") },
+            text = {
+                Text(
+                    text = if (te) {
+                        "“${rec.titleTe}” రికార్డు, దాని డ్రాఫ్ట్ రసీదు మరియు స్థానిక సింక్ క్యూ నుండి శాశ్వతంగా తొలగించబడతాయి. దీనిని వెనక్కి తీసుకోలేము."
+                    } else {
+                        "“${rec.titleEn}”, its draft receipt, and pending outbox history will be permanently erased from your encrypted vault. This cannot be undone."
+                    }
+                )
+            },
+            confirmButton = {
+                MomoDangerButton(
+                    label = if (te) "శాశ్వతంగా చెరిపివేయి" else "Confirm Permanent Erase",
+                    onClick = {
+                        vm.purgeRecordPermanently(rec.id)
+                        purgingRecord = null
+                        detailRecordId = null
+                    },
+                    modifier = Modifier.testTag("memoryConfirmPurgeBtn")
+                )
+            },
+            dismissButton = {
+                MomoSecondaryButton(if (te) "రద్దు" else "Cancel", onClick = { purgingRecord = null })
+            }
+        )
+    }
+
+    exportedJson?.let { json ->
+        MomoPortableJsonDialog(
+            jsonText = json,
+            telugu = te,
+            onDismiss = { exportedJson = null }
         )
     }
 }

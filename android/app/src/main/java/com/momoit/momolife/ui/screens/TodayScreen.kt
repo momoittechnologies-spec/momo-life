@@ -493,7 +493,9 @@ fun TodayScreen(vm: MomoViewModel) {
     if (showQuickPrefsSheet) {
         var showDiagnostics by remember { mutableStateOf(false) }
         var confirmRestore by remember { mutableStateOf(false) }
+        var exportedJson by remember { mutableStateOf<String?>(null) }
         val prefsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        LaunchedEffect(Unit) { vm.refreshDeviceCapabilities() }
         ModalBottomSheet(
             onDismissRequest = { showQuickPrefsSheet = false },
             sheetState = prefsSheetState,
@@ -528,18 +530,185 @@ fun TodayScreen(vm: MomoViewModel) {
                     MomoSecondaryButton("English", onClick = { vm.updateLanguage(AppLanguage.EN) }, modifier = Modifier.weight(1f))
                     MomoSecondaryButton("తెలుగు", onClick = { vm.updateLanguage(AppLanguage.TE) }, modifier = Modifier.weight(1f))
                 }
+
                 HorizontalDivider(color = colors.borderSubtle)
+
+                // Device Tier & Notifications Readiness
+                val report = vm.deviceReport
                 Surface(
                     color = colors.bgSubtle,
                     shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("prefsDeviceTierCard")
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (te) "పరికరం & నోటిఫికేషన్లు" else "DEVICE & NOTIFICATIONS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textMuted
+                            )
+                            MomoTagPill(
+                                text = if (te) report.tier.labelTe else report.tier.labelEn,
+                                fg = colors.accentPrimary,
+                                bg = colors.bgPersonal
+                            )
+                        }
+                        Text(
+                            text = "${report.manufacturer} ${report.model} · ${report.totalRamMb} MB RAM (${report.availableRamMb} MB free)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary
+                        )
+                        val notifStatus = if (report.notificationPermissionGranted) {
+                            if (te) "నోటిఫికేషన్ అనుమతి ఉంది" else "Notifications: Allowed"
+                        } else {
+                            if (te) "నోటిఫికేషన్ అనుమతి అవసరం" else "Notifications: Permission not granted"
+                        }
+                        val dozeStatus = if (report.batteryOptimizationIgnored) {
+                            if (te) "Doze మినహాయింపు ఉంది" else "Doze: Unrestricted"
+                        } else {
+                            if (te) "బ్యాటరీ ఆప్టిమైజేషన్ (Doze)" else "Doze: Battery optimized"
+                        }
+                        val alarmStatus = if (report.exactAlarmAllowed) {
+                            if (te) "ఖచ్చితమైన అలారం సిద్ధం" else "Exact alarms: Ready"
+                        } else {
+                            if (te) "WorkManager ఫాల్‌బ్యాక్" else "Alarms: WorkManager fallback"
+                        }
+                        Text(
+                            text = "$notifStatus · $dozeStatus · $alarmStatus",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        Text(
+                            text = if (report.comfortRecommended) {
+                                if (te) "ఈ పరికరానికి కంఫర్ట్ మోడ్ సిఫార్సు చేయబడింది" else "Comfort Mode recommended for this device"
+                            } else {
+                                if (te) "ప్రామాణిక మరియు కంఫర్ట్ మోడ్ రెండూ సాఫీగా పనిచేస్తాయి" else "Standard & Comfort layouts supported smoothly"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accentAi
+                        )
+                    }
+                }
+
+                // Offline / Sync Outbox Status
+                Surface(
+                    color = colors.bgSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("prefsSyncCard")
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = if (te) "ఆఫ్‌లైన్ & సింక్ అవుట్‌బాక్స్" else "OFFLINE & SYNC OUTBOX",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (te) "ఆఫ్‌లైన్ మోడ్ (సిమ్యులేషన్)" else "Offline Mode",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = if (te) "పెండింగ్ సింక్ మార్పులు: ${vm.pendingSyncCount}" else "Pending outbox ops: ${vm.pendingSyncCount}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.testTag("prefsPendingSyncText")
+                                )
+                            }
+                            Switch(
+                                checked = vm.isOfflineMode,
+                                onCheckedChange = { vm.toggleOfflineMode() },
+                                modifier = Modifier.testTag("prefsOfflineSwitch")
+                            )
+                        }
+                        MomoSecondaryButton(
+                            label = if (te) "అవుట్‌బాక్స్ సింక్ చేయి (సిమ్యులేటెడ్)" else "Sync Outbox (Simulated)",
+                            onClick = { vm.syncNowSimulated() },
+                            singleLine = true,
+                            compactPadding = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("prefsSyncBtn")
+                        )
+                        vm.lastSyncSummary?.let { syncMsg ->
+                            Text(
+                                text = syncMsg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.testTag("prefsLastSyncSummary")
+                            )
+                        }
+                    }
+                }
+
+                // Vault Health, Portable JSON Export & 100-Case AI Eval
+                Surface(
+                    color = colors.bgSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, colors.borderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(14.dp)) {
                         Text(
                             text = if (te) vm.vaultHealth.consumerSummaryTe else vm.vaultHealth.consumerSummaryEn,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            MomoSecondaryButton(
+                                label = if (te) "JSON ఎగుమతి" else "Export JSON",
+                                onClick = { exportedJson = vm.exportVaultJson() },
+                                singleLine = true,
+                                compactPadding = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("prefsExportJsonBtn")
+                            )
+                            MomoPrimaryButton(
+                                label = if (te) "100-కేసుల AI పరీక్ష" else "Run 100-Case AI Eval",
+                                onClick = { vm.runIntelligenceBenchmark() },
+                                useAiAccent = true,
+                                singleLine = true,
+                                compactPadding = true,
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .testTag("prefsRunEvalBtn")
+                            )
+                        }
+                        vm.benchmarkReport?.let { rep ->
+                            Surface(
+                                color = colors.bgAi,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, colors.accentAi.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("prefsBenchmarkResult")
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(10.dp)) {
+                                    Text(
+                                        text = if (te) rep.summaryTe else rep.summaryEn,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "${rep.englishCases} EN + ${rep.teluguCases} TE · ${rep.passedCases}/${rep.totalCases} passed",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.accentAi
+                                    )
+                                }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             MomoSecondaryButton(
                                 label = if (showDiagnostics) "Hide Details" else "Storage Details",
@@ -561,7 +730,7 @@ fun TodayScreen(vm: MomoViewModel) {
                         }
                     }
                 }
-                Spacer(Modifier.height(36.dp))
+                Spacer(Modifier.height(40.dp))
             }
         }
         if (confirmRestore) {
@@ -578,6 +747,13 @@ fun TodayScreen(vm: MomoViewModel) {
                 dismissButton = {
                     MomoSecondaryButton(if (te) "రద్దు" else "Cancel", onClick = { confirmRestore = false })
                 }
+            )
+        }
+        exportedJson?.let { json ->
+            MomoPortableJsonDialog(
+                jsonText = json,
+                telugu = te,
+                onDismiss = { exportedJson = null }
             )
         }
     }

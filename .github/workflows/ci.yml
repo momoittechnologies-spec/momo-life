@@ -73,6 +73,14 @@ jobs:
           python3 -W error -m unittest discover -s tests -v
           node --check app/ui.js
 
+      - name: Run V0.2 Sync Backend suite (FastAPI, warnings as errors)
+        working-directory: experiments/sync-backend-v0.2
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt
+          .venv/bin/python -W error -m unittest discover -s tests -v
+
       - name: Verify V0.3 design prototype JavaScript syntax
         run: |
           node --check design/prototype-v0.3/app.js

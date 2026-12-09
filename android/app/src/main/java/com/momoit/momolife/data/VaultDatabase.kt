@@ -11,6 +11,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.momoit.momolife.core.AppLanguage
 import com.momoit.momolife.core.LifeRecord
@@ -62,6 +63,18 @@ data class UserPreferencesEntity(
     val onboarded: Boolean
 )
 
+@Entity(tableName = "sync_outbox")
+data class SyncOutboxEntity(
+    @PrimaryKey val opId: String,
+    val recordId: String,
+    val operation: String,
+    val payloadJson: String,
+    val baseVersion: Int,
+    val status: String,
+    val retryCount: Int,
+    val createdAtIso: String
+)
+
 @Dao
 interface MomoVaultDao {
     @Query("SELECT * FROM life_records ORDER BY sortOrder DESC")
@@ -88,6 +101,9 @@ interface MomoVaultDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDraftConfirmation(entity: DraftConfirmationEntity): Long
 
+    @Query("DELETE FROM draft_confirmations WHERE recordId = :recordId")
+    suspend fun deleteDraftConfirmationsByRecordId(recordId: String): Int
+
     @Query("DELETE FROM draft_confirmations")
     suspend fun deleteAllDraftConfirmations()
 
@@ -101,20 +117,69 @@ interface MomoVaultDao {
     suspend fun deletePreferences()
 }
 
+@Dao
+interface SyncOutboxDao {
+    @Query("SELECT * FROM sync_outbox WHERE status = 'PENDING' ORDER BY createdAtIso ASC")
+    suspend fun getPendingOps(): List<SyncOutboxEntity>
+
+    @Query("SELECT * FROM sync_outbox ORDER BY createdAtIso ASC")
+    suspend fun getAllOps(): List<SyncOutboxEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertOp(op: SyncOutboxEntity): Long
+
+    @Update
+    suspend fun updateOp(op: SyncOutboxEntity)
+
+    @Query("UPDATE sync_outbox SET status = :status, retryCount = :retryCount WHERE opId = :opId")
+    suspend fun updateStatus(opId: String, status: String, retryCount: Int)
+
+    @Query("DELETE FROM sync_outbox WHERE recordId = :recordId")
+    suspend fun deleteByRecordId(recordId: String): Int
+
+    @Query("DELETE FROM sync_outbox")
+    suspend fun deleteAllOps()
+
+    @Query("SELECT COUNT(*) FROM sync_outbox WHERE status = 'PENDING'")
+    suspend fun countPendingOps(): Int
+}
+
 @Database(
     entities = [
         LifeRecordEntity::class,
         DraftConfirmationEntity::class,
-        UserPreferencesEntity::class
+        UserPreferencesEntity::class,
+        SyncOutboxEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class MomoVaultDatabase : RoomDatabase() {
     abstract fun vaultDao(): MomoVaultDao
+    abstract fun syncOutboxDao(): SyncOutboxDao
 
     companion object {
         const val DB_NAME = "momo_vault.db"
+
+        const val MIGRATION_1_2_SQL = """
+            CREATE TABLE IF NOT EXISTS `sync_outbox` (
+                `opId` TEXT NOT NULL,
+                `recordId` TEXT NOT NULL,
+                `operation` TEXT NOT NULL,
+                `payloadJson` TEXT NOT NULL,
+                `baseVersion` INTEGER NOT NULL,
+                `status` TEXT NOT NULL,
+                `retryCount` INTEGER NOT NULL,
+                `createdAtIso` TEXT NOT NULL,
+                PRIMARY KEY(`opId`)
+            )
+        """
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(MIGRATION_1_2_SQL.trimIndent())
+            }
+        }
 
         fun openEncrypted(context: Context, dek: ByteArray): MomoVaultDatabase {
             System.loadLibrary("sqlcipher")
@@ -126,6 +191,7 @@ abstract class MomoVaultDatabase : RoomDatabase() {
                 DB_NAME
             )
                 .openHelperFactory(factory)
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
