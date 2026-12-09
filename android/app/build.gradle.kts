@@ -13,8 +13,8 @@ android {
         applicationId = "com.momoit.momolife.mvp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.1-f2"
+        versionCode = 3
+        versionName = "0.2.3-today"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -62,6 +62,11 @@ dependencies {
     implementation(libs.androidx.sqlite)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
     testImplementation(libs.androidx.room.testing)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

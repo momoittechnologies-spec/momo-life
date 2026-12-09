@@ -10,15 +10,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.momoit.momolife.MomoViewModel
 import com.momoit.momolife.core.*
@@ -28,6 +31,8 @@ import com.momoit.momolife.ui.theme.LocalMomoColors
 import com.momoit.momolife.ui.theme.LocalTouchMin
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,16 +42,31 @@ fun TodayScreen(vm: MomoViewModel) {
     val haptics = LocalHapticFeedback.current
     val te = vm.language == AppLanguage.TE
     val snap = vm.clock.snapshot()
+    val timeFmt = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH) }
 
-    val todayItems = vm.records.filter {
-        val b = vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind)
-        b == RecordBucket.OVERDUE || b == RecordBucket.TODAY
+    val activeTodayItems = vm.records
+        .filter {
+            val b = vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind)
+            (b == RecordBucket.OVERDUE || b == RecordBucket.TODAY) && it.id !in vm.dismissedTodayIds
+        }
+        .sortedWith(
+            compareBy<LifeRecord>(
+                { if (vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) == RecordBucket.OVERDUE) 0 else 1 },
+                { it.dueDate ?: LocalDate.MAX },
+                { it.dueTime ?: LocalTime.MAX }
+            )
+        )
+    val nextAction = activeTodayItems.firstOrNull()
+    val laterTodayItems = activeTodayItems.drop(1)
+    val overdueCount = activeTodayItems.count {
+        vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) == RecordBucket.OVERDUE
     }
-    val overdueItems = todayItems.filter { vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) == RecordBucket.OVERDUE }
-    val upcomingItems = vm.records.filter { vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) == RecordBucket.UPCOMING }
+    val upcomingItems = vm.records.filter {
+        vm.clock.classifyBucket(it.dueDate, it.dueTime, it.status, it.kind) == RecordBucket.UPCOMING
+    }
+    val quickSlot = remember(snap.zonedNow) { vm.clock.suggestReplanSlots().firstOrNull() }
 
     var activeRowSheet by remember { mutableStateOf<LifeRecord?>(null) }
-    var showReplanSheet by remember { mutableStateOf(false) }
     var showQuickPrefsSheet by remember { mutableStateOf(false) }
 
     Column(
@@ -57,107 +77,45 @@ fun TodayScreen(vm: MomoViewModel) {
         MomoTopBar(
             title = if (te) "ఈ రోజు" else "Today",
             trailing = {
-                IconButton(
-                    onClick = { showQuickPrefsSheet = true },
-                    modifier = Modifier.sizeIn(minWidth = touchMin, minHeight = touchMin)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(Icons.Rounded.Tune, contentDescription = "Appearance & Comfort", tint = colors.textPrimary)
+                    MomoSecondaryButton(
+                        label = if (te) "+ జతచేయి" else "+ Add",
+                        onClick = { vm.navigateTo(AppDestination.CAPTURE) },
+                        singleLine = true,
+                        compactPadding = true,
+                        modifier = Modifier.testTag("todayAddButton")
+                    )
+                    IconButton(
+                        onClick = { showQuickPrefsSheet = true },
+                        modifier = Modifier.sizeIn(minWidth = touchMin, minHeight = touchMin)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Tune,
+                            contentDescription = if (te) "సెట్టింగ్స్ & సౌలభ్యం" else "Appearance & Comfort",
+                            tint = colors.textPrimary
+                        )
+                    }
                 }
             }
         )
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) {
-            Column {
-                val greet = if (te) snap.greetingTe else snap.greetingEn
-                val dateLine = if (te) "${snap.formattedDateTe} · ${snap.formattedTime12}" else "${snap.formattedDateEn} · ${snap.formattedTime12}"
-                Text("$greet, ${vm.userName}", style = MaterialTheme.typography.displaySmall, color = colors.textPrimary)
-                Spacer(Modifier.height(2.dp))
-                Text(dateLine, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-            }
-
-            // Conversational, non-repetitive Personal Brief
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
-                    .background(colors.bgSubtle)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .background(BrandTokens.IntelligenceViolet)
-                )
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(14.dp)
-                ) {
-                    MomoTagPill(
-                        text = if (te) "వ్యక్తిగత సారాంశం" else "Personal Brief",
-                        fg = colors.accentAi,
-                        bg = colors.bgAi
-                    )
-                    val briefMsg = when {
-                        todayItems.isEmpty() -> if (te) "ఈ రోజుకు ముఖ్యమైన పనులన్నీ పూర్తయ్యాయి. ప్రశాంతంగా విశ్రాంతి తీసుకోండి." else "Nothing urgent left on your plate today. Capture a thought or enjoy a calm evening."
-                        overdueItems.isNotEmpty() -> if (te) "ఒక పని గడువు దాటింది—దానిని సాయంత్రానికి మార్చుకుంటే మీ రోజు ప్రశాంతంగా ఉంటుంది." else "A light afternoon ahead—once you pick a gentler time for what slipped earlier, your evening stays free."
-                        else -> if (te) "మీ పనులన్నీ సమయానికి తగినట్లుగా ఉన్నాయి." else "Everything today is right on schedule. Your evening stays open unless you want to plan ahead."
-                    }
-                    Text(briefMsg, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    if (overdueItems.isNotEmpty()) {
-                        if (vm.comfortMode) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                MomoPrimaryButton(
-                                    label = if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time",
-                                    onClick = { showReplanSheet = true },
-                                    useAiAccent = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                MomoSecondaryButton(
-                                    label = if (te) "MOMO AI" else "Ask MOMO AI",
-                                    onClick = { vm.navigateTo(AppDestination.MOMO_AI) },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MomoPrimaryButton(
-                                    label = if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time",
-                                    onClick = { showReplanSheet = true },
-                                    useAiAccent = true
-                                )
-                                MomoSecondaryButton(
-                                    label = if (te) "MOMO AI" else "Ask MOMO AI",
-                                    onClick = { vm.navigateTo(AppDestination.MOMO_AI) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Inline Quick Capture bar
-            MomoComposerBar(
-                value = vm.quickCaptureText,
-                onValueChange = { vm.updateQuickCapture(it) },
-                placeholder = if (te) "ఏదైనా చెప్పండి..." else "Tell me anything...",
-                onSubmit = { vm.openQuickCaptureToDraft() },
-                onVoiceHint = { vm.navigateTo(AppDestination.MOMO_AI) }
-            )
-
             vm.statusNotice?.let { notice ->
                 Surface(color = colors.statusSuccessBg, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(notice, style = MaterialTheme.typography.bodyMedium, color = colors.statusSuccess, modifier = Modifier.padding(12.dp))
                 }
             }
 
-            if (todayItems.isEmpty()) {
+            if (nextAction == null) {
                 Surface(
                     color = colors.bgSurface,
                     shape = RoundedCornerShape(18.dp),
@@ -166,67 +124,221 @@ fun TodayScreen(vm: MomoViewModel) {
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(24.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 28.dp)
                     ) {
                         Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.statusSuccess)
-                        Text(if (te) "ఈ రోజు పనులన్నీ పూర్తయ్యాయి" else "You are all clear for today", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                        Text(if (te) "కొత్త ఆలోచనను ఎప్పుడైనా నమోదు చేయవచ్చు." else "Capture a note or ask MOMO AI anytime.", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                        Text(
+                            text = if (te) "ఈ రోజు అత్యవసర పనులేమీ లేవు" else "Nothing urgent for today",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = if (te) "కొత్త గుర్తును ఎప్పుడైనా + జతచేయి ద్వారా జోడించండి." else "Tap + Add whenever something comes to mind.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary
+                        )
                     }
                 }
             } else {
-                Text(
-                    text = if (te) "ఈ రోజు ముఖ్యమైనవి" else "NEEDS ATTENTION",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted
-                )
-                Surface(
-                    color = colors.bgSurface,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, colors.borderSubtle),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        todayItems.forEachIndexed { idx, rec ->
-                            val b = vm.clock.classifyBucket(rec.dueDate, rec.dueTime, rec.status, rec.kind)
-                            val dueDisp = vm.clock.formatNaturalDue(rec.dueDate, rec.dueTime, te, rec.snoozedLabel)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { activeRowSheet = rec }
-                                    .padding(vertical = 10.dp)
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .sizeIn(minWidth = touchMin, minHeight = touchMin)
-                                        .clip(CircleShape)
-                                        .border(1.5.dp, colors.borderStrong, CircleShape)
-                                        .clickable {
+                val topBucket = vm.clock.classifyBucket(nextAction.dueDate, nextAction.dueTime, nextAction.status, nextAction.kind)
+                val isMissed = topBucket == RecordBucket.OVERDUE
+                val timeStr = nextAction.dueTime?.format(timeFmt)
+                val statusLabel = when {
+                    isMissed && timeStr != null -> if (te) "తప్పిపోయింది · $timeStr" else "Missed at $timeStr"
+                    isMissed -> if (te) "తప్పిపోయింది" else "Missed"
+                    timeStr != null -> timeStr
+                    else -> vm.clock.formatNaturalDue(nextAction.dueDate, nextAction.dueTime, te, nextAction.snoozedLabel)
+                }
+                val amt = nextAction.amountPaise?.let { " · ${formatInr(it)}" } ?: ""
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (te) "తదుపరి పని" else "NEXT ACTION",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textMuted
+                    )
+                    Surface(
+                        color = colors.bgSurface,
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, colors.borderSubtle),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("nextActionCard")
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(18.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = if (te) nextAction.titleTe else nextAction.titleEn,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = "$statusLabel$amt",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isMissed) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isMissed) colors.accentDue else colors.textSecondary
+                                )
+                            }
+
+                            val quickTimeStr = quickSlot?.time?.format(timeFmt)
+                            val primaryLabel = if (te) "పూర్తయింది" else "Mark done"
+                            val moveLabel = if (quickTimeStr != null) {
+                                if (te) "${quickTimeStr}కి మార్చు" else "Move to $quickTimeStr"
+                            } else {
+                                if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time"
+                            }
+
+                            if (vm.comfortMode || te) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    MomoPrimaryButton(
+                                        label = primaryLabel,
+                                        onClick = {
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            vm.markCompleted(rec.id)
-                                        }
+                                            vm.markCompleted(nextAction.id)
+                                        },
+                                        singleLine = false,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    MomoSecondaryButton(
+                                        label = moveLabel,
+                                        onClick = { vm.openReplanForRecord(nextAction.id) },
+                                        singleLine = false,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(Icons.Rounded.Check, contentDescription = "Mark done", tint = colors.accentPrimary, modifier = Modifier.size(18.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (te) rec.titleTe else rec.titleEn, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                                    val amt = rec.amountPaise?.let { " · ${formatInr(it)}" } ?: ""
-                                    Text("$dueDisp$amt", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                                }
-                                if (b == RecordBucket.OVERDUE) {
-                                    MomoTagPill(
-                                        text = if (te) "గడువు దాటింది" else "Overdue",
-                                        fg = colors.accentDue,
-                                        bg = colors.bgDue
+                                    MomoPrimaryButton(
+                                        label = primaryLabel,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            vm.markCompleted(nextAction.id)
+                                        },
+                                        singleLine = false,
+                                        compactPadding = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    MomoSecondaryButton(
+                                        label = moveLabel,
+                                        onClick = { vm.openReplanForRecord(nextAction.id) },
+                                        singleLine = false,
+                                        compactPadding = true,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
-                            if (idx < todayItems.lastIndex) HorizontalDivider(color = colors.borderSubtle)
+
+                            TextButton(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.dismissFromToday(nextAction.id)
+                                },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                modifier = Modifier.defaultMinSize(minWidth = touchMin, minHeight = touchMin)
+                            ) {
+                                Text(
+                                    text = if (te) "ఇప్పుడు వదిలివేయి" else "Dismiss",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.textSecondary
+                                )
+                            }
                         }
                     }
+                }
+
+                if (laterTodayItems.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (te) "ఈ రోజు తర్వాత" else "LATER TODAY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted
+                        )
+                        Surface(
+                            color = colors.bgSurface,
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, colors.borderSubtle),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                laterTodayItems.forEachIndexed { idx, rec ->
+                                    val recBucket = vm.clock.classifyBucket(rec.dueDate, rec.dueTime, rec.status, rec.kind)
+                                    val recTime = rec.dueTime?.format(timeFmt)
+                                    val recPrefix = when {
+                                        recBucket == RecordBucket.OVERDUE && recTime != null ->
+                                            if (te) "తప్పిపోయింది · $recTime" else "Missed · $recTime"
+                                        recBucket == RecordBucket.OVERDUE ->
+                                            if (te) "తప్పిపోయింది" else "Missed"
+                                        recTime != null -> recTime
+                                        else -> vm.clock.formatNaturalDue(rec.dueDate, rec.dueTime, te, rec.snoozedLabel)
+                                    }
+                                    val titleTxt = if (te) rec.titleTe else rec.titleEn
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = touchMin)
+                                            .clickable { activeRowSheet = rec }
+                                            .padding(vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = "$recPrefix · $titleTxt",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = colors.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = if (te) "ఎంపికలు" else "Options",
+                                            tint = colors.textMuted
+                                        )
+                                    }
+                                    if (idx < laterTodayItems.lastIndex) HorizontalDivider(color = colors.borderSubtle)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Concise one-line Personal Brief placed calmly below actions
+                val laterCount = laterTodayItems.size
+                val briefLine = when {
+                    te && overdueCount > 0 && laterCount > 0 ->
+                        "9 డిసెంబర్ · $overdueCount తప్పిపోయింది, $laterCount తర్వాత"
+                    te && overdueCount > 0 ->
+                        "9 డిసెంబర్ · $overdueCount అంశం సమయం దాటింది"
+                    te ->
+                        "9 డిసెంబర్ · ${laterCount + 1} పని సమయానికి ఉంది"
+                    overdueCount > 0 && laterCount > 0 ->
+                        "${snap.formattedDateEn} · $overdueCount missed, $laterCount later today"
+                    overdueCount > 0 ->
+                        "${snap.formattedDateEn} · 1 missed item waiting"
+                    else ->
+                        "${snap.formattedDateEn} · ${laterCount + 1} item${if (laterCount > 0) "s" else ""} on track"
+                }
+                Surface(
+                    color = colors.bgSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BrandTokens.IntelligenceViolet.copy(alpha = 0.24f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = briefLine,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    )
                 }
             }
 
@@ -274,53 +386,106 @@ fun TodayScreen(vm: MomoViewModel) {
     }
 
     activeRowSheet?.let { rec ->
-        ModalBottomSheet(onDismissRequest = { activeRowSheet = null }, containerColor = colors.bgSurface) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        val rowSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { activeRowSheet = null },
+            sheetState = rowSheetState,
+            containerColor = colors.bgSurface,
+            contentWindowInsets = { WindowInsets.navigationBars }
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
                 Text(if (te) rec.titleTe else rec.titleEn, style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                 Text(vm.clock.formatNaturalDue(rec.dueDate, rec.dueTime, te, rec.snoozedLabel), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                 MomoPrimaryButton(if (te) "పూర్తయింది" else "Mark Done", onClick = { vm.markCompleted(rec.id); activeRowSheet = null }, modifier = Modifier.fillMaxWidth())
                 MomoSecondaryButton(if (te) "+1 గంట వాయిదా" else "Snooze +1 hour", onClick = { vm.snoozeOneHour(rec.id); activeRowSheet = null }, modifier = Modifier.fillMaxWidth())
-                MomoSecondaryButton(if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time", onClick = { activeRowSheet = null; showReplanSheet = true }, modifier = Modifier.fillMaxWidth())
+                MomoSecondaryButton(
+                    label = if (te) "మంచి సమయం ఎంచుకోండి" else "Find a better time",
+                    onClick = {
+                        val tappedId = rec.id
+                        activeRowSheet = null
+                        vm.openReplanForRecord(tappedId)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 MomoSecondaryButton(if (te) "వివరాలు చూడు" else "Open in Memory", onClick = { activeRowSheet = null; vm.openMemoryDetail(rec.id) }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(32.dp))
             }
         }
     }
 
-    if (showReplanSheet) {
-        val target = overdueItems.firstOrNull() ?: todayItems.firstOrNull()
-        var chosen by remember { mutableStateOf(LocalTime.of(19, 30)) }
-        var chosenDate by remember { mutableStateOf(LocalDate.of(2026, 12, 9)) }
-        ModalBottomSheet(onDismissRequest = { showReplanSheet = false }, containerColor = colors.bgSurface) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                MomoTagPill(if (te) "నిశ్శబ్ద వేళలు: 10 PM – 7 AM" else "Quiet Hours Respected: 10 PM – 7 AM", colors.accentDue, colors.bgDue)
-                Text(if (te) "మంచి సమయం ఎంచుకోండి" else "Find a Better Time", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
-                listOf(
-                    Triple(LocalDate.of(2026, 12, 9), LocalTime.of(19, 30), if (te) "ఈ రోజు రాత్రి 7:30 PM · ఖాళీ సమయం" else "Tonight · 7:30 PM — Free evening slot"),
-                    Triple(LocalDate.of(2026, 12, 9), LocalTime.of(20, 30), if (te) "ఈ రోజు రాత్రి 8:30 PM" else "Tonight · 8:30 PM — Calm evening window"),
-                    Triple(LocalDate.of(2026, 12, 10), LocalTime.of(8, 30), if (te) "రేపు ఉదయం 8:30 AM" else "Tomorrow · 8:30 AM — Fresh morning start")
-                ).forEach { (d, t, lbl) ->
-                    val sel = chosen == t && chosenDate == d
+    vm.replanTargetId?.let { tid ->
+        val target = vm.records.firstOrNull { it.id == tid }
+        if (target != null) {
+            val slots = remember(snap.zonedNow) { vm.clock.suggestReplanSlots() }
+            var selectedSlot by remember(tid, slots) { mutableStateOf(slots.first()) }
+            val replanSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { vm.dismissReplan() },
+                sheetState = replanSheetState,
+                containerColor = colors.bgSurface,
+                contentWindowInsets = { WindowInsets.navigationBars }
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    MomoTagPill(if (te) "నిశ్శబ్ద వేళలు: 10 PM – 7 AM" else "Quiet Hours Respected: 10 PM – 7 AM", colors.accentDue, colors.bgDue)
+                    Text(if (te) "మంచి సమయం ఎంచుకోండి" else "Find a Better Time", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                     Surface(
-                        color = if (sel) colors.bgAi else colors.bgSubtle,
+                        color = colors.bgPersonal,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.5.dp, if (sel) colors.accentAi else colors.borderSubtle),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { chosenDate = d; chosen = t }
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(lbl, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, modifier = Modifier.padding(14.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = if (te) target.titleTe else target.titleEn,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary,
+                                modifier = Modifier.testTag("replanTargetTitle")
+                            )
+                            Text(
+                                text = vm.clock.formatNaturalDue(target.dueDate, target.dueTime, te, target.snoozedLabel),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary
+                            )
+                        }
                     }
+                    slots.forEach { slot ->
+                        val sel = selectedSlot == slot
+                        val lbl = if (te) slot.labelTe else slot.labelEn
+                        Surface(
+                            color = if (sel) colors.bgAi else colors.bgSubtle,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.5.dp, if (sel) colors.accentAi else colors.borderSubtle),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedSlot = slot }
+                        ) {
+                            Text(lbl, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, modifier = Modifier.padding(14.dp))
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        MomoPrimaryButton(
+                            label = if (te) "కొత్త సమయాన్ని నిర్ధారించు" else "Confirm New Time",
+                            onClick = { vm.confirmReplan(selectedSlot.date, selectedSlot.time) },
+                            singleLine = true,
+                            compactPadding = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MomoSecondaryButton(
+                            label = if (te) "రద్దు" else "Cancel",
+                            onClick = { vm.dismissReplan() }
+                        )
+                    }
+                    Spacer(Modifier.height(40.dp))
                 }
-                MomoPrimaryButton(
-                    label = if (te) "కొత్త సమయాన్ని నిర్ధారించు" else "Confirm New Time",
-                    onClick = {
-                        target?.let { vm.reschedule(it.id, chosenDate, chosen) }
-                        showReplanSheet = false
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -328,8 +493,19 @@ fun TodayScreen(vm: MomoViewModel) {
     if (showQuickPrefsSheet) {
         var showDiagnostics by remember { mutableStateOf(false) }
         var confirmRestore by remember { mutableStateOf(false) }
-        ModalBottomSheet(onDismissRequest = { showQuickPrefsSheet = false }, containerColor = colors.bgSurface) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+        val prefsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showQuickPrefsSheet = false },
+            sheetState = prefsSheetState,
+            containerColor = colors.bgSurface,
+            contentWindowInsets = { WindowInsets.navigationBars }
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
                 Text(if (te) "సెట్టింగ్స్ & సౌలభ్యం" else "Appearance & Comfort", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     ThemePreference.entries.forEach { pref ->
@@ -385,7 +561,7 @@ fun TodayScreen(vm: MomoViewModel) {
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(36.dp))
             }
         }
         if (confirmRestore) {

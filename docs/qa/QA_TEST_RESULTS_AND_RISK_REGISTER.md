@@ -1,7 +1,7 @@
 # QA Test Results & Risk Register
 
 **Last Updated:** 9 December 2026  
-**Branch:** `feat/android-personal-mvp` (extends `feat/v0.3-ui-refinement` PR #2)
+**Branch:** `fix/today-replan-target-and-slots` (retargeted clean branch from `main`)
 
 ---
 
@@ -16,6 +16,8 @@
 | `design/prototype-v0.3` Browser, Contrast & E2E Audit (`http://127.0.0.1:8781`, `chromeless=1`) | 60 V0.3 captures + 11 V0.3.1 targeted captures (`05`, `06`, `08`, `09`, `16` Light/Dark/TE), local SIL OFL fonts, 12 E2E journeys + 6 ReferenceClock/progressive-disclosure regression tests | **71/71 & 18/18 PASSED** | `0` horizontal overflows, `0` touch targets below min, `0` low-contrast buttons, `0` broken images, `0` console errors; fixed Wednesday 9 Dec 2026 clock derivation, progressive disclosure, full AI source titles, Dark contrast (`#AEA8D8` 8.38:1). |
 | Stage F.2 Encrypted Persistence Build, Unit Tests & Lint (`android\:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` on `feat/android-stage-f2-encrypted-persistence`) | Room `2.7.1` + KSP `2.1.21-2.0.2` + `sqlcipher-android:4.6.1` + `SavedStateHandle` + `PrivacyLogger` + `DataExtractionRules` (`0.2.1-f2`, `versionCode = 2`) | **PASSED** (`6/6` JUnit tests `0.158s`; Lint `0` errors; `app-debug.apk` `42,398,086` B) | SHA-256 `f84cd1aa4043bae7daf5bf4ef189a87633ebfdd83fca963e50ded48accf7007f`; exported Room schema `1.json`. |
 | Stage F.2 Emulator Persistence, Ciphertext & UI Polish Audit (`Pixel_6` AVD) | Cold restart (`am force-stop`), `momo_vault.db` salt/ciphertext check, `PrivacyLogger` logcat audit, `Memory` empty-search card, `Comfort Mode` vertical CTA stack, `Vault` sheet | **PASSED** (`2491 ms` fresh cold, `1533 ms` post-force-stop cold, `0` crashes, `0` permissions) | `స్నేహితుడికి అప్పు ఇచ్చాను` + `onboarded=true` persisted across `am force-stop`; `head -c 32 momo_vault.db` non-plaintext (`grep Airtel` = `0`); `logcat` sanitized (`recordId=r_...`). |
+| `ui_regression_check.py --static-only` (`python design/prototype-v0.3/tests/ui_regression_check.py --static-only`) | V0.3.1 tokens, fonts & ReferenceClock static checks | **PASSED** (`STATIC_UI_CONTRACT: PASS`) | Executed alongside `node --check` on POC & V0.3 scripts. |
+| Today Replan Target + Dynamic Clock + Calm First-Pass Redesign (`android\:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:connectedDebugAndroidTest` on `fix/today-replan-target-and-slots`, `0.2.3-today`, `versionCode = 3`) | Targeted `replanTargetId`/`replanTargetTitle`, `ZoneId.systemDefault()`, midnight/timezone slots (without "free" claim), A/B reschedule isolation, `TodayScreen` priority layout (`NEXT ACTION`, `LATER TODAY`, `+ Add`, 1-line Brief below actions, single Quiet Day empty state, `skipPartiallyExpanded` sheet insets) | **PASSED** (`10/10` JUnit `0.184s`; `2/2` connected Android Compose UI tests on `Pixel_6` AVD `8.686s`; Lint `0` errors; Debug APK `42,640,278` B) | SHA-256 `CAF17EDDC94AF6FC2BD908EFE367E945E1BE362AA7248A80772A308BC541C21C`; Before/After screenshots & sheet verified under `docs/qa/android-mvp-screenshots/`. |
 | Native Android Physical-Device Tests | 14-point checklist (`docs/qa/PHYSICAL_DEVICE_TEST_CHECKLIST.md`) including Doze, reboot, OEM savers & physical TalkBack | **PENDING HARDWARE** | No physical smartphone connected; checklist & signed SHA-256 APK staged for founder verification. |
 
 ---
