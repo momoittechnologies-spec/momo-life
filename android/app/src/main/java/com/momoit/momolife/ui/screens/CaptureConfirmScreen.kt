@@ -1,5 +1,11 @@
 package com.momoit.momolife.ui.screens
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,15 +39,33 @@ fun CaptureConfirmScreen(vm: MomoViewModel) {
     val d = vm.currentDraft
 
     var showPreview by remember {
-        mutableStateOf(vm.aiMessages.any { it.proposal?.draftId == d.draftId })
+        mutableStateOf(
+            vm.consumeSharedPreviewRequest(d.draftId) ||
+                vm.aiMessages.any { it.proposal?.draftId == d.draftId }
+        )
     }
-    LaunchedEffect(d.draftId) {
-        if (vm.aiMessages.any { it.proposal?.draftId == d.draftId }) {
+    LaunchedEffect(d.draftId, vm.sharedPreviewDraftId) {
+        if (vm.consumeSharedPreviewRequest(d.draftId) || vm.aiMessages.any { it.proposal?.draftId == d.draftId }) {
             showPreview = true
         }
     }
     var naturalInput by remember { mutableStateOf("") }
     var advancedExpanded by remember(d.draftId) { mutableStateOf(false) }
+
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                naturalInput = spoken
+                vm.reparseDraft(spoken)
+                showPreview = true
+            }
+        }
+    }
 
     val summary = vm.intelligence.humanSummary(d, vm.clock, te)
     val dueDisplay = vm.clock.formatNaturalDue(d.dueDate, d.dueTime, te)
@@ -139,6 +163,29 @@ fun CaptureConfirmScreen(vm: MomoViewModel) {
                                 .fillMaxWidth()
                                 .testTag("captureReviewBtn")
                         )
+                        MomoSecondaryButton(
+                            label = if (te) "వాయిస్ ఇన్‌పుట్ (TE / EN)" else "Voice Input (TE / EN)",
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (te) "te-IN" else "en-IN")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, if (te) "తెలుగు లేదా ఇంగ్లీష్‌లో చెప్పండి" else "Speak in Telugu or English")
+                                }
+                                try {
+                                    voiceLauncher.launch(intent)
+                                } catch (_: ActivityNotFoundException) {
+                                    vm.reportVoiceUnavailable()
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("captureVoiceBtn")
+                        )
+                        vm.statusNotice?.let { notice ->
+                            Surface(color = colors.bgSubtle, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                Text(notice, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.padding(10.dp))
+                            }
+                        }
                     }
                 }
 

@@ -265,4 +265,16 @@ class MomoLifeV02Test {
         assertNotNull(blockedDraft.safetyBlockedReasonEn)
         assertTrue(repo.confirmDraft(blockedDraft) is ConfirmResult.ValidationFailed)
     }
+
+    @Test
+    fun sharedExternalText_sanitizesControlChars_and_boundsOversizedPayloads() {
+        assertEquals("", MomoViewModel.sanitizeExternalText("   \u0000\u0007  "))
+
+        val dirty = "Pay\u0000\u0007   internet\tbill   tomorrow\n\n\n\nat 8 AM  "
+        assertEquals("Pay internet bill tomorrow\n\nat 8 AM", MomoViewModel.sanitizeExternalText(dirty))
+
+        val huge = "A".repeat(2500)
+        val bounded = MomoViewModel.sanitizeExternalText(huge)
+        assertEquals(2000, bounded.length)
+    }
 }

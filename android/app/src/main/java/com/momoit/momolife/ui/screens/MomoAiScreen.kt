@@ -1,5 +1,11 @@
 package com.momoit.momolife.ui.screens
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,6 +53,19 @@ fun MomoAiScreen(vm: MomoViewModel) {
 
     var dismissedDraftIds by remember { mutableStateOf(setOf<String>()) }
     var confirmedDraftIds by remember { mutableStateOf(setOf<String>()) }
+
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotEmpty()) {
+                vm.updateAiComposer(spoken)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -355,8 +374,28 @@ fun MomoAiScreen(vm: MomoViewModel) {
                 onValueChange = { vm.updateAiComposer(it) },
                 placeholder = if (te) "ఏదైనా చెప్పండి..." else "Tell me anything...",
                 onSubmit = { vm.sendAiMessage() },
+                onVoiceHint = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (te) "te-IN" else "en-IN")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, if (te) "తెలుగు లేదా ఇంగ్లీష్‌లో చెప్పండి" else "Speak in Telugu or English")
+                    }
+                    try {
+                        voiceLauncher.launch(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        vm.reportVoiceUnavailable()
+                    }
+                },
                 modifier = Modifier.testTag("aiComposerBar")
             )
+            vm.statusNotice?.let { notice ->
+                Text(
+                    text = notice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accentDue,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+            }
             Text(
                 text = if (te) "స్థానిక నియమాలు · మీ నిర్ధారణతోనే సేవ్ అవుతుంది" else "On-device rules · Drafts require your confirmation",
                 style = MaterialTheme.typography.labelSmall,

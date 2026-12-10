@@ -13,8 +13,8 @@ android {
         applicationId = "com.momoit.momolife.mvp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.4-plan"
+        versionCode = 5
+        versionName = "0.2.5-plan"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -185,4 +185,23 @@ class PersonalMvpUiTest {
         composeRule.onNodeWithTag("prefsBenchmarkResult").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("50 EN + 50 TE · 100/100 passed", substring = true).assertIsDisplayed()
     }
+
+    @Test
+    fun shareSheet_receiveSharedText_opensCapturePreviewWithoutAutoSaving() {
+        val vm = launchReadyApp()
+        composeRule.waitUntil(5000) { vm.records.size == 7 }
+
+        var accepted = false
+        composeRule.runOnIdle {
+            accepted = vm.receiveSharedText("Pay broadband renewal ₹999 tomorrow at 9 AM")
+        }
+        assertTrue(accepted)
+        composeRule.waitForIdle()
+
+        assertEquals(AppDestination.CAPTURE, vm.destination)
+        // Must NEVER auto-save shared text before explicit confirmation
+        assertEquals(7, vm.records.size)
+        assertFalse(vm.records.any { it.titleEn.contains("broadband", ignoreCase = true) })
+        composeRule.onNodeWithText("Save reminder").assertIsDisplayed()
+    }
 }

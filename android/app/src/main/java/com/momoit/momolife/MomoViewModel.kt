@@ -662,13 +662,65 @@ class MomoViewModel(
         destination = AppDestination.MEMORY
     }
 
+    var sharedPreviewDraftId by mutableStateOf<String?>(null)
+        private set
+
+    fun receiveSharedText(rawText: String?): Boolean {
+        val cleaned = sanitizeExternalText(rawText)
+        if (cleaned.isEmpty()) return false
+        reparseDraft(cleaned)
+        sharedPreviewDraftId = currentDraft.draftId
+        statusNotice = if (language == AppLanguage.TE) {
+            "షేర్ చేసిన టెక్స్ట్ డ్రాఫ్ట్‌గా సిద్ధమైంది — నిర్ధారించే వరకు సేవ్ కాదు."
+        } else {
+            "Shared text loaded as a draft — review before saving."
+        }
+        PrivacyLogger.debugEvent("share_sheet_draft_prepared", mapOf("outcome" to currentDraft.kind.name.lowercase()))
+        if (onboarded) {
+            destination = AppDestination.CAPTURE
+        }
+        return true
+    }
+
+    fun consumeSharedPreviewRequest(draftId: String): Boolean {
+        if (sharedPreviewDraftId == draftId) {
+            sharedPreviewDraftId = null
+            return true
+        }
+        return false
+    }
+
+    fun reportVoiceUnavailable(customMessage: String? = null) {
+        statusNotice = customMessage ?: if (language == AppLanguage.TE) {
+            "ఈ పరికరంలో ఆఫ్‌లైన్ వాయిస్ ఇన్‌పుట్ అందుబాటులో లేదు — దయచేసి టైప్ చేయండి."
+        } else {
+            "System speech recognition is unavailable on this device — please type naturally."
+        }
+    }
+
     override fun onCleared() {
         runCatching { vaultDb?.close() }
         super.onCleared()
     }
 
-    private companion object {
-        const val KEY_QUICK_CAPTURE = "quick_capture_text"
+    companion object {
+        private const val MAX_SHARED_TEXT_CHARS = 2000
+
+        fun sanitizeExternalText(rawText: String?): String {
+            if (rawText.isNullOrBlank()) return ""
+            val cleaned = rawText
+                .replace(Regex("[\\p{Cntrl}&&[^\\n\\t ]]"), " ")
+                .replace(Regex("[\\t ]+"), " ")
+                .replace(Regex("\\n{3,}"), "\n\n")
+                .trim()
+            return if (cleaned.length > MAX_SHARED_TEXT_CHARS) {
+                cleaned.take(MAX_SHARED_TEXT_CHARS).trim()
+            } else {
+                cleaned
+            }
+        }
+
+        private const val KEY_QUICK_CAPTURE = "quick_capture_text"
         const val KEY_AI_COMPOSER = "ai_composer_text"
         const val KEY_MEM_QUERY = "memory_query"
         const val KEY_DRAFT_ID = "draft_id"

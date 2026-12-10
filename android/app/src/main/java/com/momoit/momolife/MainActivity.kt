@@ -1,5 +1,6 @@
 package com.momoit.momolife
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -31,12 +32,22 @@ import com.momoit.momolife.ui.theme.LocalMomoColors
 import com.momoit.momolife.ui.theme.MomoLifeTheme
 
 class MainActivity : ComponentActivity() {
+    private var pendingSharedText by mutableStateOf<String?>(null)
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingSharedText = extractSharedPlainText(intent)
         setContent {
             val vm: MomoViewModel = viewModel()
+            LaunchedEffect(pendingSharedText, vm.onboarded) {
+                val incoming = pendingSharedText
+                if (incoming != null && vm.onboarded) {
+                    vm.receiveSharedText(incoming)
+                    pendingSharedText = null
+                }
+            }
             val windowSize = calculateWindowSizeClass(this)
             val useRail = windowSize.widthSizeClass != WindowWidthSizeClass.Compact
             MomoLifeTheme(
@@ -46,6 +57,21 @@ class MainActivity : ComponentActivity() {
                 MomoLifeAppShell(vm = vm, useRail = useRail)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val incoming = extractSharedPlainText(intent)
+        if (incoming != null) {
+            pendingSharedText = incoming
+        }
+    }
+
+    private fun extractSharedPlainText(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        if (intent.type?.startsWith("text/") != true) return null
+        return intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
     }
 }
 
