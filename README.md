@@ -52,18 +52,18 @@ Captured directly from the compiled native **Jetpack Compose** Personal MVP runn
 <div align="center">
 <table>
   <tr>
-    <td align="center"><strong>Today (Light)</strong></td>
-    <td align="center"><strong>Today (Dark)</strong></td>
-    <td align="center"><strong>Today (తెలుగు · Dark)</strong></td>
-    <td align="center"><strong>MOMO AI</strong></td>
+    <td align="center"><strong>Today (Calm · Light)</strong></td>
+    <td align="center"><strong>Today (Calm · Dark)</strong></td>
+    <td align="center"><strong>Today (తెలుగు)</strong></td>
     <td align="center"><strong>Capture &amp; Confirm</strong></td>
+    <td align="center"><strong>MOMO AI Confirm</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/qa/android-mvp-screenshots/03_today.png" width="165" alt="Today Light" /></td>
-    <td align="center"><img src="docs/qa/android-mvp-screenshots/08_today_dark.png" width="165" alt="Today Dark" /></td>
-    <td align="center"><img src="docs/qa/android-mvp-screenshots/09_today_dark_telugu.png" width="165" alt="Today Telugu Dark" /></td>
-    <td align="center"><img src="docs/qa/android-mvp-screenshots/04b_momo_ai_chat.png" width="165" alt="MOMO AI Chat" /></td>
-    <td align="center"><img src="docs/qa/android-mvp-screenshots/05_capture_draft.png" width="165" alt="Capture Draft" /></td>
+    <td align="center"><img src="docs/qa/android-mvp-screenshots/18_after_today_en_light.png" width="165" alt="Today Calm Light" /></td>
+    <td align="center"><img src="docs/qa/android-mvp-screenshots/19_after_today_en_dark.png" width="165" alt="Today Calm Dark" /></td>
+    <td align="center"><img src="docs/qa/android-mvp-screenshots/20_after_today_te_light.png" width="165" alt="Today Telugu Light" /></td>
+    <td align="center"><img src="docs/qa/android-mvp-screenshots/25_after_capture.png" width="165" alt="Capture Draft" /></td>
+    <td align="center"><img src="docs/qa/android-mvp-screenshots/27_after_momo_ai_confirm.png" width="165" alt="MOMO AI Target Confirm" /></td>
   </tr>
 </table>
 </div>
@@ -115,7 +115,9 @@ momo-life/
 │   ├── design-system/        # MOMO Life Design System V1, Accessibility Spec & Screen Specs
 │   ├── engineering/          # Android Environment Readiness & V0.2 Feasibility Plan
 │   └── qa/                   # QA Test Results, Risk Register & Pixel 6 Emulator Screenshots
-└── experiments/poc-v0.1/     # Verified zero-dependency Python 3 + SQLite REST & UI reference POC
+├── experiments/
+│   ├── poc-v0.1/             # Verified zero-dependency Python 3 + SQLite REST & UI reference POC
+│   └── sync-backend-v0.2/    # V0.2 FastAPI + PostgreSQL DDL offline op-ID sync reference spike
 ```
 
 ---
@@ -156,6 +158,17 @@ py -3 -B design/prototype-v0.3/serve.py
 
 Open **`http://127.0.0.1:8781/`** to inspect all 20 screens across Light/Dark themes, Telugu mode, Comfort Mode, and foldable/tablet widths.
 
+### Option D — Offline Operation-ID Sync Backend Spike (`experiments/sync-backend-v0.2/`)
+
+FastAPI + PostgreSQL DDL sync spike covering idempotent `op_id` replay, optimistic `base_version` conflict detection (`409`), session revocation, tenant isolation, portable JSON export, and hard purge:
+
+```powershell
+cd experiments/sync-backend-v0.2
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -W error -m unittest discover -s tests -v
+```
+
 ---
 
 ## Verification & Honest Engineering Status
@@ -164,11 +177,11 @@ Every metric below reflects actual executed checks on this workspace; unexecuted
 
 | Layer | Check Executed | Verified Result | Limitations & Pending Gates |
 |---|---|---|---|
-| **POC v0.1 Backend** | `py -3 -W error -m unittest discover -s tests -v` | **20/20 PASSED** (`2.055s`, 0 warnings) | Unencrypted SQLite demo (`demo.sqlite3`), static local `Bearer` demo tokens, deterministic regex parser. |
-| **POC v0.1 Frontend** | `node --check app/ui.js` | **PASSED** (`exit 0`) | Optional Playwright browser smoke check not run where Playwright is absent. |
-| **V0.3.1 Visual & Accessibility** | Chrome headless + Playwright audit (`127.0.0.1:8781`) | **71/71 captures · 18/18 E2E PASSED** | `0` horizontal overflows, `0` contrast failures, `0` undersized targets; design prototype uses mock data. |
-| **Android Unit Tests** | `.\gradlew.bat :app:testDebugUnitTest` | **5/5 PASSED** (`0.089s`) | Covers `ReferenceClock`, Telugu/English parsing, confirmation guards & record lifecycle. |
-| **Android APK & Emulator** | `:app:assembleDebug` + `Pixel_6` AVD | **PASSED** (`40.1 MiB` / `42,090,960 B` APK · Cold `2,197 ms` · `121,836 KB PSS` · `0` crashes) | Uses in-memory working set + `momo_eval_synthetic.sqlite3` SQLCipher probe; **physical phone OEM Doze & TalkBack hardware tests pending**. |
+| **POC v0.1 Backend** | `py -3 -W error -m unittest discover -s tests -v` | **20/20 PASSED** (`2.144s`, 0 warnings) | Unencrypted SQLite demo (`demo.sqlite3`), static local `Bearer` demo tokens, deterministic regex parser. |
+| **V0.2 Sync Backend (FastAPI)** | `unittest discover -s tests -v` (`-W error`) | **11/11 PASSED** (`1.011s`, 0 warnings) | SQLite test runtime matching [PostgreSQL DDL](experiments/sync-backend-v0.2/app/schema_postgres.sql); live auth/PostgreSQL pending Phase 2. |
+| **V0.3.1 Visual & Accessibility** | Static + headless Chromium audit | **71/71 captures · 18/18 E2E PASSED** | Prototype uses synthetic data. |
+| **Android Unit & AI Eval** | `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug` | **PASSED · 0 Lint errors** | Includes Room `MIGRATION_1_2` (`2.json`), sync replay/`409`, export/purge, Share sanitization & **100/100** (50 EN + 50 TE) Intelligence benchmark. |
+| **Android APK & Emulator UI** | `:app:assembleDebug` + `:app:connectedDebugAndroidTest` (`Pixel_6` AVD) | **PASSED** (`TodayReplanUiTest` + `PersonalMvpUiTest`) | Offline deterministic Intelligence Core & simulated sync transport; **physical phone OEM Doze & TalkBack hardware tests pending**. |
 
 ---
 
@@ -185,6 +198,7 @@ Every metric below reflects actual executed checks on this workspace; unexecuted
 | [Accessibility & Multilingual Spec](docs/design-system/ACCESSIBILITY_SPEC.md) | English/Telugu rules, Comfort Mode & WCAG contrast targets |
 | [Android Environment Readiness](docs/engineering/ANDROID_ENV_READINESS.md) | Local Windows SDK, JDK 21, Gradle 8.14 & emulator readiness audit |
 | [QA Results & Risk Register](docs/qa/QA_TEST_RESULTS_AND_RISK_REGISTER.md) | Executed test evidence & open security/hardware risk gates |
+| [Intelligence Core Eval Report](docs/qa/INTELLIGENCE_CORE_EVAL_REPORT_V0.2.md) | 50 EN + 50 TE measured accuracy & Phase 2 household cost projections |
 | [Android Personal MVP Guide](android/README.md) | Build steps, verified emulator metrics & honest MVP boundaries |
 
 ---

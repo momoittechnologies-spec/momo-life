@@ -60,7 +60,9 @@ data class DraftProposal(
     val notes: String = "",
     val reminderPref: String = "15m",
     val ambiguous: Boolean,
-    val stale: Boolean = false
+    val stale: Boolean = false,
+    val safetyBlockedReasonEn: String? = null,
+    val safetyBlockedReasonTe: String? = null
 )
 
 data class AiMessage(

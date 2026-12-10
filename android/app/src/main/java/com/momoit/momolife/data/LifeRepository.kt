@@ -40,8 +40,33 @@ class LifeRepository(
 
     fun findById(id: String): LifeRecord? = records.firstOrNull { it.id == id }
 
+    private fun buildOutboxOp(
+        recordId: String,
+        operation: String,
+        baseVersion: Int,
+        payloadJson: String
+    ): SyncOutboxEntity {
+        val snap = clock.snapshot()
+        return SyncOutboxEntity(
+            opId = "op_${UUID.randomUUID().toString().replace("-", "").take(16)}",
+            recordId = recordId,
+            operation = operation,
+            payloadJson = payloadJson,
+            baseVersion = baseVersion,
+            status = OutboxStatus.PENDING,
+            retryCount = 0,
+            createdAtIso = snap.zonedNow.toOffsetDateTime().toString()
+        )
+    }
+
     suspend fun confirmDraft(draft: DraftProposal): ConfirmResult {
         ensureLoaded()
+        if (draft.safetyBlockedReasonEn != null) {
+            return ConfirmResult.ValidationFailed(
+                draft.safetyBlockedReasonEn,
+                draft.safetyBlockedReasonTe ?: draft.safetyBlockedReasonEn
+            )
+        }
         if (draft.stale) {
             return ConfirmResult.ValidationFailed(
                 "Source text changed. Re-interpret before saving.",
@@ -92,9 +117,18 @@ class LifeRepository(
             status = RecordStatus.ACTIVE,
             reminderPref = draft.reminderPref
         )
-        store.insertRecord(rec, draft.draftId)
+        val outboxOp = buildOutboxOp(
+            recordId = rec.id,
+            operation = SyncOperation.CREATE,
+            baseVersion = 0,
+            payloadJson = PortableJsonCodec.encodeRecordPayload(rec)
+        )
+        store.insertRecord(rec, draft.draftId, outboxOp)
         records.add(0, rec)
-        PrivacyLogger.debugEvent("record_confirmed", mapOf("recordId" to rec.id, "kind" to rec.kind.name))
+        PrivacyLogger.debugEvent(
+            "record_confirmed",
+            mapOf("recordId" to rec.id, "kind" to rec.kind.name, "opId" to outboxOp.opId)
+        )
         return ConfirmResult.Saved(rec)
     }
 
@@ -102,10 +136,20 @@ class LifeRepository(
         ensureLoaded()
         val idx = records.indexOfFirst { it.id == id }
         if (idx < 0) return null
-        val updated = records[idx].copy(status = RecordStatus.COMPLETED, version = records[idx].version + 1)
-        store.updateRecord(updated)
+        val cur = records[idx]
+        val updated = cur.copy(status = RecordStatus.COMPLETED, version = cur.version + 1)
+        val outboxOp = buildOutboxOp(
+            recordId = id,
+            operation = SyncOperation.COMPLETE,
+            baseVersion = cur.version,
+            payloadJson = PortableJsonCodec.encodeRecordPayload(updated)
+        )
+        store.updateRecord(updated, outboxOp)
         records[idx] = updated
-        PrivacyLogger.debugEvent("record_completed", mapOf("recordId" to id, "version" to updated.version.toString()))
+        PrivacyLogger.debugEvent(
+            "record_completed",
+            mapOf("recordId" to id, "version" to updated.version.toString(), "opId" to outboxOp.opId)
+        )
         return updated
     }
 
@@ -116,9 +160,18 @@ class LifeRepository(
         val cur = records[idx]
         val nextTime = (cur.dueTime ?: LocalTime.of(15, 30)).plusHours(1)
         val updated = cur.copy(dueTime = nextTime, snoozedLabel = "Snoozed +1 hour", version = cur.version + 1)
-        store.updateRecord(updated)
+        val outboxOp = buildOutboxOp(
+            recordId = id,
+            operation = SyncOperation.RESCHEDULE,
+            baseVersion = cur.version,
+            payloadJson = PortableJsonCodec.encodeRecordPayload(updated)
+        )
+        store.updateRecord(updated, outboxOp)
         records[idx] = updated
-        PrivacyLogger.debugEvent("record_snoozed", mapOf("recordId" to id, "version" to updated.version.toString()))
+        PrivacyLogger.debugEvent(
+            "record_snoozed",
+            mapOf("recordId" to id, "version" to updated.version.toString(), "opId" to outboxOp.opId)
+        )
         return updated
     }
 
@@ -126,10 +179,20 @@ class LifeRepository(
         ensureLoaded()
         val idx = records.indexOfFirst { it.id == id }
         if (idx < 0) return null
-        val updated = records[idx].copy(dueDate = date, dueTime = time, snoozedLabel = "", version = records[idx].version + 1)
-        store.updateRecord(updated)
+        val cur = records[idx]
+        val updated = cur.copy(dueDate = date, dueTime = time, snoozedLabel = "", version = cur.version + 1)
+        val outboxOp = buildOutboxOp(
+            recordId = id,
+            operation = SyncOperation.RESCHEDULE,
+            baseVersion = cur.version,
+            payloadJson = PortableJsonCodec.encodeRecordPayload(updated)
+        )
+        store.updateRecord(updated, outboxOp)
         records[idx] = updated
-        PrivacyLogger.debugEvent("record_rescheduled", mapOf("recordId" to id, "version" to updated.version.toString()))
+        PrivacyLogger.debugEvent(
+            "record_rescheduled",
+            mapOf("recordId" to id, "version" to updated.version.toString(), "opId" to outboxOp.opId)
+        )
         return updated
     }
 
@@ -143,18 +206,85 @@ class LifeRepository(
         } else {
             cur.copy(titleEn = newTitle, notesEn = newNotes, version = cur.version + 1)
         }
-        store.updateRecord(updated)
+        val outboxOp = buildOutboxOp(
+            recordId = id,
+            operation = SyncOperation.UPDATE,
+            baseVersion = cur.version,
+            payloadJson = PortableJsonCodec.encodeRecordPayload(updated)
+        )
+        store.updateRecord(updated, outboxOp)
         records[idx] = updated
-        PrivacyLogger.debugEvent("record_edited", mapOf("recordId" to id, "version" to updated.version.toString()))
+        PrivacyLogger.debugEvent(
+            "record_edited",
+            mapOf("recordId" to id, "version" to updated.version.toString(), "opId" to outboxOp.opId)
+        )
         return updated
     }
 
     suspend fun deleteRecord(id: String): Boolean {
         ensureLoaded()
-        val removed = store.deleteRecord(id)
+        val cur = records.firstOrNull { it.id == id }
+        val outboxOp = cur?.let {
+            buildOutboxOp(
+                recordId = id,
+                operation = SyncOperation.DELETE,
+                baseVersion = it.version,
+                payloadJson = "{\"id\":\"${PortableJsonCodec.escapeJson(id)}\",\"deleted\":true}"
+            )
+        }
+        val removed = store.deleteRecord(id, outboxOp)
         records.removeIf { it.id == id }
-        if (removed) PrivacyLogger.debugEvent("record_deleted", mapOf("recordId" to id))
+        if (removed) {
+            PrivacyLogger.debugEvent(
+                "record_deleted",
+                mapOf("recordId" to id, "opId" to (outboxOp?.opId ?: "none"))
+            )
+        }
         return removed
+    }
+
+    suspend fun purgeRecordPermanently(id: String): Boolean {
+        ensureLoaded()
+        val purgedStore = store.purgeRecordPermanently(id)
+        val removedMem = records.removeIf { it.id == id }
+        val purged = purgedStore || removedMem
+        if (purged) {
+            PrivacyLogger.debugEvent("record_purged_permanently", mapOf("recordId" to id))
+        }
+        return purged
+    }
+
+    suspend fun pendingOutboxOps(): List<SyncOutboxEntity> {
+        ensureLoaded()
+        return store.pendingOutboxOps()
+    }
+
+    suspend fun allOutboxOps(): List<SyncOutboxEntity> {
+        ensureLoaded()
+        return store.allOutboxOps()
+    }
+
+    suspend fun syncPending(engine: OfflineSyncEngine, isOffline: Boolean): SyncRunSummary {
+        ensureLoaded()
+        return engine.syncPending(store, isOffline)
+    }
+
+    suspend fun exportPortableJson(): String {
+        ensureLoaded()
+        val pendingCount = store.pendingOutboxOps().size
+        return exportPortableJsonSync(pendingCount)
+    }
+
+    fun exportPortableJsonSync(pendingOutboxCount: Int = 0): String {
+        val snap = clock.snapshot()
+        val json = PortableJsonCodec.encodePortableExport(
+            exportedAtIso = snap.zonedNow.toOffsetDateTime().toString(),
+            clockZone = snap.zonedNow.zone.id,
+            records = records.toList(),
+            pendingOutboxCount = pendingOutboxCount
+        )
+        PrivacyLogger.debugEvent("vault_exported_json", mapOf("count" to records.size.toString()))
+        return json
     }
 
     suspend fun savePreferences(prefs: PersistedAppPrefs) {

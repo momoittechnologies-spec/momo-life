@@ -6,10 +6,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Note
@@ -27,6 +30,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.momoit.momolife.R
@@ -375,4 +379,65 @@ fun MomoNavigationRail(
             )
         }
     }
+}
+
+/**
+ * Shared inspectable local Portable JSON Export preview dialog used by Memory and Quick Prefs.
+ */
+@Composable
+fun MomoPortableJsonDialog(
+    jsonText: String,
+    telugu: Boolean,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalMomoColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.bgSurface,
+        title = {
+            Text(
+                text = if (telugu) "పోర్టబుల్ JSON ఎగుమతి (స్థానికం)" else "Portable JSON Export (Local Preview)",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.textPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = if (telugu) {
+                        "ఇది మీ పరికరంలోని ఎన్‌క్రిప్టెడ్ నిల్వ నుండి స్థానికంగా రూపొందించిన ప్రివ్యూ మాత్రమే — క్లౌడ్‌కు పంపబడదు."
+                    } else {
+                        "Local on-device preview generated from your vault — zero cloud upload."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                Surface(
+                    color = colors.bgSubtle,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 280.dp)
+                ) {
+                    SelectionContainer {
+                        Text(
+                            text = jsonText,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = colors.textPrimary,
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            MomoPrimaryButton(
+                label = if (telugu) "మూసివేయి" else "Close",
+                onClick = onDismiss
+            )
+        }
+    )
 }

@@ -22,7 +22,10 @@ object PrivacyLogger {
     }
 
     fun formatSafeLine(event: String, metadata: Map<String, String> = emptyMap()): String {
-        val allowedKeys = setOf("recordId", "draftId", "kind", "version", "count", "errorType", "status")
+        val allowedKeys = setOf(
+            "recordId", "draftId", "opId", "operation",
+            "kind", "version", "count", "errorType", "status", "tier", "outcome"
+        )
         val filtered = metadata.entries
             .filter { it.key in allowedKeys }
             .joinToString(" ") { "${it.key}=${sanitizeToken(it.value)}" }
